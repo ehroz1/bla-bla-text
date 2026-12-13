@@ -106,7 +106,7 @@ export function AboutPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-semibold tracking-tight">{tx(t('О проекте', 'About'))}</h2>
+        <h1 className="rise-in pt-2 text-3xl font-extrabold tracking-[-0.03em] sm:text-4xl">{tx(t('О проекте', 'About'))}</h1>
         <p className="max-w-3xl text-sm text-muted-foreground">
           {tx(
             t(
@@ -191,7 +191,7 @@ export function AboutPage() {
               href={a.url}
               target="_blank"
               rel="noreferrer noopener"
-              className="group rounded-lg border p-3 transition-colors hover:bg-accent/50"
+              className="group rounded-2xl border border-foreground/[0.07] bg-white/50 p-3.5 transition-colors hover:bg-white/90 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium">{a.name}</span>

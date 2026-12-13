@@ -46,7 +46,7 @@ for (const [key, mock] of cases) {
     await page.goto(url)
     await page.setInputFiles('input[type=file]', join(fixtures, file))
     await page.getByText(/^\d+:\d\d$/).first().waitFor({ timeout: 20000 })
-    await page.getByRole('button', { name: /Распознать через|Transcribe with/ }).click()
+    await page.getByRole('button', { name: /Получить текст|Get the text/ }).click()
     const ok = await Promise.race([
       page.getByText(/^(Результат|Result)$/).waitFor({ timeout: 600000 }).then(() => true),
       page.getByText(/^(Не получилось|Something went wrong)$/).waitFor({ timeout: 600000 }).then(() => false),

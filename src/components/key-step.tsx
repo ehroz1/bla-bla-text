@@ -1,4 +1,6 @@
-import { Eye, EyeOff, Gauge, KeyRound, Loader2, Trash2 } from 'lucide-react'
+import { ChevronDown, Eye, EyeOff, Gauge, KeyRound, Loader2, Lock, Trash2 } from 'lucide-react'
+import { KeyGuide } from '@/components/provider-step'
+import { cn } from '@/lib/utils'
 import { useState } from 'react'
 import { Button, ButtonLink } from '@/components/ui/button'
 import { Input, Label } from '@/components/ui/input'
@@ -23,11 +25,34 @@ export function KeyStep({
   disabled?: boolean
 }) {
   const [show, setShow] = useState(false)
+  const [guide, setGuide] = useState(false)
   return (
     <div className="space-y-4">
+      {!apiKey && (
+        <div className="flex flex-col gap-3 rounded-3xl bg-gradient-to-br from-brand/[0.09] via-brand-2/[0.06] to-brand-3/[0.08] p-4 sm:flex-row sm:items-center">
+          <div className="flex-1 text-sm leading-relaxed">
+            <div className="font-semibold">{tx(t('Ещё нет ключа? Это бесплатно', 'No key yet? It is free'))}</div>
+            <div className="text-muted-foreground">
+              {provider.card === 'no'
+                ? tx(t('Регистрация без банковской карты, около минуты.', 'Sign up without a bank card, about a minute.'))
+                : tx(t('Регистрация около минуты.', 'Sign up takes about a minute.'))}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink href={provider.keyUrl} size="sm">
+              <KeyRound /> {tx(t('Получить ключ', 'Get a key'))}
+            </ButtonLink>
+            <Button size="sm" variant="outline" onClick={() => setGuide((g) => !g)}>
+              {guide ? tx(t('Скрыть шаги', 'Hide steps')) : tx(t('Пошагово', 'Step by step'))}
+            </Button>
+          </div>
+        </div>
+      )}
+      {!apiKey && guide && <KeyGuide provider={provider} />}
+
       <div className="grid gap-2">
         <Label htmlFor="api-key">
-          {tx(t('API-ключ', 'API key'))} {provider.name}
+          {tx(t('Ключ', 'Key'))} {provider.name}
         </Label>
         <div className="flex gap-2">
           <div className="relative flex-1">
@@ -36,7 +61,7 @@ export function KeyStep({
               type={show ? 'text' : 'password'}
               autoComplete="off"
               spellCheck={false}
-              placeholder={provider.keyPlaceholder}
+              placeholder={tx(t('Вставьте ключ сюда', 'Paste your key here'))}
               value={apiKey}
               disabled={disabled}
               onChange={(e) => {
@@ -44,12 +69,12 @@ export function KeyStep({
                 onKey(k)
                 store.setKey(provider.id, k)
               }}
-              className="pr-9 font-mono"
+              className={cn('pr-11 font-mono placeholder:font-sans', apiKey && 'border-success/40 bg-success/[0.04]')}
             />
             <button
               type="button"
               onClick={() => setShow((s) => !s)}
-              className="absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
               aria-label={show ? tx(t('Скрыть ключ', 'Hide key')) : tx(t('Показать ключ', 'Show key'))}
             >
               {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -57,7 +82,7 @@ export function KeyStep({
           </div>
           {apiKey && (
             <Button
-              variant="outline"
+              variant="ghost"
               size="icon"
               aria-label={tx(t('Удалить ключ', 'Delete key'))}
               title={tx(t('Удалить ключ из браузера', 'Delete the key from this browser'))}
@@ -70,20 +95,26 @@ export function KeyStep({
             </Button>
           )}
         </div>
-        <p className="text-xs text-muted-foreground">
-          {tf(
-            t(
-              'Ключ хранится только в этом браузере (localStorage) и отправляется напрямую в {v}. Нет ключа?',
-              'The key is stored only in this browser (localStorage) and sent directly to {v}. No key yet?',
-            ),
-            { v: tx(provider.vendor) },
-          )}{' '}
-          <a href={provider.keyUrl} target="_blank" rel="noreferrer noopener" className="font-medium text-foreground underline underline-offset-4">
-            {provider.card === 'no' ? tx(t('Получить бесплатно →', 'Get one for free →')) : tx(t('Получить ключ →', 'Get a key →'))}
-          </a>
+        <p className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
+          <Lock className="mt-0.5 size-3.5 shrink-0" />
+          <span>
+            {apiKey
+              ? tf(t('Ключ сохранён в этом браузере. Он уходит только в {v}.', 'Key saved in this browser. It is sent only to {v}.'), { v: tx(provider.vendor) })
+              : tf(t('Хранится только в этом браузере и уходит только в {v}.', 'Kept only in this browser and sent only to {v}.'), { v: tx(provider.vendor) })}
+          </span>
         </p>
       </div>
-      <LimitsPanel provider={provider} apiKey={apiKey} fetchFn={fetchFn} />
+      {apiKey && (
+        <details className="group">
+          <summary className="flex w-fit cursor-pointer items-center gap-1.5 rounded-full px-1 text-sm font-medium text-brand">
+            <Gauge className="size-4" /> {tx(t('Сколько ещё осталось?', 'How much is left?'))}
+            <ChevronDown className="chev size-4 transition-transform" />
+          </summary>
+          <div className="mt-3">
+            <LimitsPanel provider={provider} apiKey={apiKey} fetchFn={fetchFn} />
+          </div>
+        </details>
+      )}
     </div>
   )
 }
@@ -115,7 +146,7 @@ export function LimitsPanel({
   }
 
   return (
-    <div className="space-y-3 rounded-lg border p-3 text-sm">
+    <div className="space-y-3 rounded-3xl border border-foreground/[0.07] bg-white/50 p-4 text-sm dark:bg-white/[0.03]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 font-medium">
           <Gauge className="size-4" /> {tx(t('Лимиты', 'Limits'))}
@@ -123,7 +154,7 @@ export function LimitsPanel({
         {provider.checkLimits ? (
           <Button size="sm" variant="outline" disabled={!apiKey || state.loading} onClick={check}>
             {state.loading ? <Loader2 className="animate-spin" /> : <KeyRound />}
-            {tx(t('Проверить ключ и баланс', 'Check key & balance'))}
+            {tx(t('Проверить', 'Check'))}
           </Button>
         ) : (
           <ButtonLink size="sm" variant="outline" href={provider.keyUrl}>
@@ -134,13 +165,13 @@ export function LimitsPanel({
 
       {!compact && (
         <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="rounded-md bg-muted/60 p-2">
+          <div className="rounded-2xl bg-foreground/[0.04] p-2.5">
             <div className="text-muted-foreground">{tx(t('Сегодня через BLA-БЛА', 'Today via BLA-БЛА'))}</div>
             <div className="mt-0.5 font-medium">
               {formatDuration(today.seconds)} · {tf(t('{n} файл(ов)', '{n} file(s)'), { n: today.requests })}
             </div>
           </div>
-          <div className="rounded-md bg-muted/60 p-2">
+          <div className="rounded-2xl bg-foreground/[0.04] p-2.5">
             <div className="text-muted-foreground">{tx(L_THIS_MONTH)}</div>
             <div className="mt-0.5 font-medium">
               {formatDuration(month.seconds)} · {tf(t('{n} файл(ов)', '{n} file(s)'), { n: month.requests })}

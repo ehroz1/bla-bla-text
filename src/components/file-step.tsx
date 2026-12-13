@@ -11,15 +11,11 @@ export function FileStep({
   file,
   info,
   onFile,
-  prepare,
-  onPrepare,
   disabled,
 }: {
   file: File | null
   info: MediaInfo | null
   onFile: (f: File | null) => void
-  prepare: PrepareMode
-  onPrepare: (m: PrepareMode) => void
   disabled?: boolean
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -28,12 +24,33 @@ export function FileStep({
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url])
   const isVideo = info?.hasVideo || file?.type.startsWith('video/')
 
+  const input = (
+    <input
+      ref={inputRef}
+      type="file"
+      accept="audio/*,video/*,.mkv,.opus,.m4a,.flac,.amr,.3gp,.aac"
+      className="hidden"
+      onChange={(e) => {
+        const f = e.target.files?.[0]
+        if (f) onFile(f)
+        e.target.value = ''
+      }}
+    />
+  )
+
   if (!file) {
     return (
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => inputRef.current?.click()}
+      <div
+        role="button"
+        tabIndex={disabled ? -1 : 0}
+        aria-label={tx(t('Выбрать аудио или видео', 'Choose audio or video'))}
+        onClick={() => !disabled && inputRef.current?.click()}
+        onKeyDown={(e) => {
+          if ((e.key === 'Enter' || e.key === ' ') && !disabled) {
+            e.preventDefault()
+            inputRef.current?.click()
+          }
+        }}
         onDragOver={(e) => {
           e.preventDefault()
           setDrag(true)
@@ -46,87 +63,102 @@ export function FileStep({
           if (f) onFile(f)
         }}
         className={cn(
-          'flex w-full flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed px-6 py-10 text-center transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-          drag ? 'border-foreground/50 bg-accent' : 'border-border hover:border-foreground/30 hover:bg-accent/50',
+          'group relative flex w-full cursor-pointer flex-col items-center justify-center gap-4 overflow-hidden rounded-3xl border-2 border-dashed px-6 py-10 text-center transition-all outline-none focus-visible:ring-4 focus-visible:ring-brand/20 sm:py-12',
+          drag
+            ? 'scale-[1.01] border-brand/60 bg-brand/[0.07]'
+            : 'border-brand/25 bg-gradient-to-b from-brand/[0.05] to-transparent hover:border-brand/45 hover:from-brand/[0.08]',
         )}
       >
-        <div className="flex size-11 items-center justify-center rounded-full border bg-background shadow-xs">
-          <Upload className="size-5" />
+        <div className="flex size-16 items-center justify-center rounded-[22px] bg-gradient-to-br from-brand via-[#a35cff] to-brand-2 text-white shadow-[0_12px_30px_-10px_rgb(107_75_255/0.7)] transition-transform group-hover:-translate-y-0.5">
+          <Upload className="size-7" strokeWidth={2.2} />
         </div>
-        <div>
-          <div className="font-medium">{tx(t('Перетащите аудио или видео сюда', 'Drop audio or video here'))}</div>
-          <div className="mt-1 text-sm text-muted-foreground">
-            {tx(t('или нажмите, чтобы выбрать', 'or click to choose'))} · mp3, m4a, wav, ogg, opus, flac, mp4, mov, webm, mkv…
+        <div className="space-y-1.5">
+          <div className="text-lg font-semibold tracking-tight sm:text-xl">
+            <span className="hidden sm:inline">{tx(t('Перетащите запись сюда', 'Drop your recording here'))}</span>
+            <span className="sm:hidden">{tx(t('Выберите запись', 'Choose a recording'))}</span>
+          </div>
+          <div className="text-sm text-muted-foreground">
+            <span className="hidden sm:inline">{tx(t('или нажмите, чтобы выбрать файл', 'or click to choose a file'))}</span>
+            <span className="sm:hidden">{tx(t('Нажмите, чтобы открыть файлы', 'Tap to open your files'))}</span>
           </div>
         </div>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="audio/*,video/*,.mkv,.opus,.m4a,.flac,.amr,.3gp,.aac"
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0]
-            if (f) onFile(f)
-            e.target.value = ''
-          }}
-        />
-      </button>
+        <div className="flex flex-wrap justify-center gap-1.5 text-xs text-muted-foreground">
+          {['MP3', 'M4A', 'WAV', 'OGG', 'MP4', 'MOV', 'WEBM'].map((x) => (
+            <span key={x} className="rounded-full bg-foreground/[0.05] px-2 py-0.5 font-medium">
+              {x}
+            </span>
+          ))}
+          <span className="px-1 py-0.5">{tx(t('и другие', 'and more'))}</span>
+        </div>
+        {input}
+      </div>
     )
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start gap-3 rounded-lg border p-3">
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted">
-          {isVideo ? <FileVideo className="size-5" /> : <FileAudio className="size-5" />}
+    <div className="space-y-3">
+      <div className="flex items-center gap-3 rounded-2xl border border-foreground/[0.07] bg-white/70 p-3 dark:bg-white/[0.04]">
+        <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand/15 to-brand-2/15 text-brand">
+          {isVideo ? <FileVideo className="size-6" /> : <FileAudio className="size-6" />}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="truncate font-medium" title={file.name}>
+          <div className="truncate font-semibold" title={file.name}>
             {file.name}
           </div>
-          <div className="mt-1 flex flex-wrap gap-1.5 text-xs text-muted-foreground">
-            <Badge variant="secondary">{formatBytes(file.size)}</Badge>
+          <div className="mt-1 flex flex-wrap gap-1.5">
             <Badge variant="secondary">{info ? formatDuration(info.duration) : tx(t('читаю…', 'reading…'))}</Badge>
-            {isVideo && <Badge variant="secondary">{tx(t('видео → возьмём только звук', 'video → audio track only'))}</Badge>}
-            {info?.audioCodec && <Badge variant="outline">{info.audioCodec}</Badge>}
+            <Badge variant="secondary">{formatBytes(file.size)}</Badge>
+            {isVideo && <Badge variant="brand">{tx(t('видео → возьмём звук', 'video → audio only'))}</Badge>}
             {info && !info.hasAudio && <Badge variant="destructive">{tx(t('нет звуковой дорожки', 'no audio track'))}</Badge>}
           </div>
         </div>
-        <Button variant="ghost" size="icon-sm" onClick={() => onFile(null)} disabled={disabled} aria-label={tx(t('Убрать файл', 'Remove file'))}>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => onFile(null)}
+          disabled={disabled}
+          aria-label={tx(t('Убрать файл', 'Remove file'))}
+          title={tx(t('Выбрать другой файл', 'Choose another file'))}
+        >
           <X />
         </Button>
       </div>
 
       {url &&
         (isVideo ? (
-          <video src={url} controls className="max-h-56 w-full rounded-md bg-black" />
+          <video src={url} controls className="max-h-56 w-full rounded-2xl bg-black" />
         ) : (
-          <audio src={url} controls className="w-full" />
+          <audio src={url} controls className="h-11 w-full" />
         ))}
+    </div>
+  )
+}
 
-      <div className="grid gap-2">
-        <Label htmlFor="prepare">{tx(t('Подготовка файла', 'File preparation'))}</Label>
-        <NativeSelect
-          id="prepare"
-          value={prepare}
-          disabled={disabled}
-          onChange={(e) => onPrepare(e.target.value as PrepareMode)}
-        >
-          <option value="mp3">
-            {tx(t('Сжать в MP3 16 кГц моно — рекомендуется (≈0,35 МБ/мин, авто-нарезка)', 'Compress to MP3 16 kHz mono — recommended (≈0.35 MB/min, auto-split)'))}
-          </option>
-          <option value="wav">{tx(t('WAV 16 кГц моно — без потерь (≈1,9 МБ/мин, авто-нарезка)', 'WAV 16 kHz mono — lossless (≈1.9 MB/min, auto-split)'))}</option>
-          <option value="original">{tx(t('Отправить как есть (без обработки)', 'Send as is (no processing)'))}</option>
-        </NativeSelect>
-        <p className="text-xs text-muted-foreground">
-          {tx(
-            t(
-              'Обработка идёт прямо в браузере — файл никуда не загружается, кроме выбранного сервиса. Длинные записи автоматически режутся на части под лимит сервиса и склеиваются обратно с правильными таймкодами.',
-              'Processing happens right in your browser — the file is uploaded only to the service you choose. Long recordings are split to fit the service limit and stitched back together with correct timestamps.',
-            ),
-          )}
-        </p>
-      </div>
+export function PrepareSelect({
+  prepare,
+  onPrepare,
+  disabled,
+}: {
+  prepare: PrepareMode
+  onPrepare: (m: PrepareMode) => void
+  disabled?: boolean
+}) {
+  return (
+    <div className="grid content-start gap-2">
+      <Label htmlFor="prepare">{tx(t('Как подготовить файл', 'How to prepare the file'))}</Label>
+      <NativeSelect id="prepare" value={prepare} disabled={disabled} onChange={(e) => onPrepare(e.target.value as PrepareMode)}>
+        <option value="mp3">{tx(t('Сжать в MP3 — быстрее всего (рекомендуем)', 'Compress to MP3 — fastest (recommended)'))}</option>
+        <option value="wav">{tx(t('WAV без потерь — файл тяжелее', 'Lossless WAV — bigger upload'))}</option>
+        <option value="original">{tx(t('Отправить как есть', 'Send as is'))}</option>
+      </NativeSelect>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        {tx(
+          t(
+            'Всё происходит в браузере. Длинные записи сами режутся на части и склеиваются обратно с верными таймкодами.',
+            'It all happens in your browser. Long recordings are split automatically and stitched back with correct timestamps.',
+          ),
+        )}
+      </p>
     </div>
   )
 }

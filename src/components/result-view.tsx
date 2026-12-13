@@ -1,4 +1,6 @@
-import { Check, Copy, Download } from 'lucide-react'
+import { Check, ChevronDown, Copy, Download, FileText } from 'lucide-react'
+import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuTrigger } from '@/components/liquid-glass/glass-dropdown-menu'
+import { toast } from '@/components/liquid-glass/glass-toast'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/input'
@@ -6,9 +8,18 @@ import { Badge, Tabs } from '@/components/ui/misc'
 import { exportResult, toTimestampedText } from '@/lib/export'
 import { formatDuration } from '@/lib/utils'
 import type { TranscriptResult } from '@/providers/types'
-import { t, tf, tx } from '@/lib/i18n'
+import { type L, t, tf, tx } from '@/lib/i18n'
 
 type View = 'text' | 'segments' | 'json'
+type Format = 'txt' | 'md' | 'srt' | 'vtt' | 'json'
+
+const FORMATS: { id: Format; label: L; needsSegments?: boolean }[] = [
+  { id: 'txt', label: t('простой текст', 'plain text') },
+  { id: 'md', label: t('для заметок', 'for notes') },
+  { id: 'srt', label: t('субтитры', 'subtitles'), needsSegments: true },
+  { id: 'vtt', label: t('субтитры для веба', 'web subtitles'), needsSegments: true },
+  { id: 'json', label: t('для разработчиков', 'for developers') },
+]
 
 /** Состояние правок сбрасывается через `key` у родителя. */
 export function ResultView({ result, baseName, onEdit }: { result: TranscriptResult; baseName: string; onEdit?: (text: string) => void }) {
@@ -24,6 +35,7 @@ export function ResultView({ result, baseName, onEdit }: { result: TranscriptRes
   async function copy() {
     await navigator.clipboard.writeText(shown)
     setCopied(true)
+    toast.success(tx(t('Текст скопирован', 'Text copied')))
     setTimeout(() => setCopied(false), 1500)
   }
 
@@ -41,23 +53,34 @@ export function ResultView({ result, baseName, onEdit }: { result: TranscriptRes
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Tabs
+          label={tx(t('Вид результата', 'Result view'))}
           value={view}
           onValueChange={setView}
           items={[
             { value: 'text', label: tx(t('Текст', 'Text')) },
-            ...(segs.length ? [{ value: 'segments' as View, label: tx(t('Таймкоды', 'Timestamps')) }] : []),
+            ...(segs.length ? [{ value: 'segments' as View, label: tx(t('С таймкодами', 'Timestamps')) }] : []),
             { value: 'json', label: 'JSON' },
           ]}
         />
-        <div className="flex flex-wrap gap-1.5">
-          <Button size="sm" variant="outline" onClick={copy}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="default" variant="outline" onClick={copy}>
             {copied ? <Check /> : <Copy />} {copied ? tx(t('Скопировано', 'Copied')) : tx(t('Копировать', 'Copy'))}
           </Button>
-          {(['txt', 'md', ...(segs.length ? ['srt', 'vtt'] : []), 'json'] as const).map((f) => (
-            <Button key={f} size="sm" variant="outline" onClick={() => exportResult(current, f as 'txt', baseName)}>
-              <Download /> {f.toUpperCase()}
-            </Button>
-          ))}
+          <GlassDropdownMenu>
+            <GlassDropdownMenuTrigger className="h-10 gap-2 px-5 text-sm font-semibold">
+              <Download className="size-4" /> {tx(t('Скачать', 'Download'))}
+              <ChevronDown className="size-4 opacity-60" />
+            </GlassDropdownMenuTrigger>
+            <GlassDropdownMenuContent align="end">
+              {FORMATS.filter((f) => !f.needsSegments || segs.length).map((f) => (
+                <GlassDropdownMenuItem key={f.id} onClick={() => exportResult(current, f.id, baseName)}>
+                  <FileText className="size-4" />
+                  <span className="font-semibold">{f.id.toUpperCase()}</span>
+                  <span className="text-xs opacity-60">{tx(f.label)}</span>
+                </GlassDropdownMenuItem>
+              ))}
+            </GlassDropdownMenuContent>
+          </GlassDropdownMenu>
         </div>
       </div>
 
@@ -68,17 +91,17 @@ export function ResultView({ result, baseName, onEdit }: { result: TranscriptRes
             setText(e.target.value)
             onEdit?.(e.target.value)
           }}
-          className="max-h-[60vh] min-h-64 text-[15px] leading-relaxed"
+          className="max-h-[60vh] min-h-64 rounded-3xl bg-white/90 p-5 text-[16px] leading-relaxed dark:bg-white/[0.04]"
           aria-label={tx(t('Текст транскрибации', 'Transcript text'))}
         />
       ) : (
-        <pre className="max-h-[60vh] min-h-64 overflow-auto rounded-md border bg-muted/30 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap">
+        <pre className="max-h-[60vh] min-h-64 overflow-auto rounded-3xl border bg-white/70 p-5 dark:bg-white/[0.03] font-mono text-xs leading-relaxed whitespace-pre-wrap">
           {shown}
         </pre>
       )}
 
       {result.rateLimit && (
-        <details className="rounded-md border p-2 text-xs">
+        <details className="rounded-2xl bg-foreground/[0.03] px-3 py-2 text-xs">
           <summary className="cursor-pointer text-muted-foreground">{tx(t('Что сервис сообщил о лимитах', 'What the service reported about limits'))}</summary>
           <div className="mt-2 grid gap-1 font-mono">
             {Object.entries(result.rateLimit).map(([k, v]) => (
