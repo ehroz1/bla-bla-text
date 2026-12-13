@@ -38,9 +38,9 @@ const plainVariants = cva(
 
 const TINT: Record<Exclude<Variant, 'ghost' | 'link'>, string> = {
   default: 'bg-brand text-white',
-  destructive: 'bg-rose-600 text-white',
-  outline: 'border border-black/10 bg-white text-neutral-900 dark:border-white/15 dark:bg-[#24212f] dark:text-white',
-  secondary: 'bg-[#efeaff] text-[#3b2a99] dark:bg-[#2a2540] dark:text-white',
+  destructive: 'bg-[#ff3b30] text-white',
+  outline: 'bg-[#e9e9ee] text-[#007aff] dark:bg-[#2c2c2e] dark:text-[#0a84ff]',
+  secondary: 'bg-[#e9e9ee] text-black dark:bg-[#2c2c2e] dark:text-white',
 }
 
 const GLASS_SIZE: Record<Size, GlassButtonSize> = { default: 'md', sm: 'sm', lg: 'lg', icon: 'md', 'icon-sm': 'sm' }

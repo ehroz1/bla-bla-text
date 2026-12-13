@@ -44,14 +44,14 @@ export function Switch({
   disabled?: boolean
   size?: 'sm' | 'md' | 'lg'
 }) {
-  return <GlassSwitch label="" size={size} color="#6b4bff" checked={checked} disabled={disabled} onChange={onCheckedChange} />
+  return <GlassSwitch label="" size={size} color="#34c759" checked={checked} disabled={disabled} onChange={onCheckedChange} />
 }
 
 export function Progress({ value, className }: { value: number; className?: string }) {
   return (
     <div className={cn('relative h-2 w-full overflow-hidden rounded-full bg-foreground/[0.07]', className)}>
       <div
-        className="h-full w-full flex-1 rounded-full bg-gradient-to-r from-brand via-brand-2 to-brand-3 transition-all duration-500"
+        className="h-full w-full flex-1 rounded-full bg-brand transition-all duration-500"
         style={{ transform: `translateX(-${100 - Math.max(0, Math.min(100, value))}%)` }}
       />
     </div>

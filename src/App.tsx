@@ -3,10 +3,8 @@ import {
   Check,
   ChevronDown,
   Gauge,
-  Gift,
   History,
   Info,
-  Languages,
   Loader2,
   Monitor,
   Moon,
@@ -29,7 +27,7 @@ import { CorsNote, ProviderDetails, ProviderPicker } from '@/components/provider
 import { ResultView } from '@/components/result-view'
 import { defaultSettings, SettingsStep } from '@/components/settings-step'
 import { Button } from '@/components/ui/button'
-import { Alert, AlertDescription, AlertTitle, Badge, Progress, Switch } from '@/components/ui/misc'
+import { Alert, AlertDescription, AlertTitle, Progress, Switch } from '@/components/ui/misc'
 import { type MediaInfo, type PrepareMode, probeMedia } from '@/lib/audio'
 import { runTranscription } from '@/lib/run'
 import { type Prefs, store } from '@/lib/storage'
@@ -63,7 +61,7 @@ function useTheme(theme: Prefs['theme']) {
       document.documentElement.classList.toggle('dark', dark)
       if (dark) document.documentElement.setAttribute('data-theme', 'dark')
       else document.documentElement.removeAttribute('data-theme')
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0c0b14' : '#f7f5fb')
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#000000' : '#f2f2f7')
     }
     apply()
     mq.addEventListener('change', apply)
@@ -89,23 +87,19 @@ function Step({
   aside?: React.ReactNode
 }) {
   return (
-    <section className={cn('panel rise-in p-5 sm:p-6', active && 'ring-2 ring-brand/25')} style={{ animationDelay: `${n * 60}ms` }}>
+    <section className="panel rise-in p-5 sm:p-6" style={{ animationDelay: `${n * 60}ms` }}>
       <div className="mb-5 flex items-start justify-between gap-3">
         <div className="flex items-start gap-3.5">
           <span
             className={cn(
-              'flex size-9 shrink-0 items-center justify-center rounded-full text-[15px] font-bold transition-all',
-              done
-                ? 'bg-success text-white shadow-[0_6px_16px_-6px_var(--success)]'
-                : active
-                  ? 'bg-gradient-to-br from-brand to-brand-2 text-white shadow-[0_8px_20px_-8px_var(--brand)]'
-                  : 'bg-foreground/[0.06] text-foreground/60',
+              'flex size-8 shrink-0 items-center justify-center rounded-full text-[15px] font-semibold transition-colors',
+              done ? 'bg-brand text-white' : active ? 'bg-brand text-white' : 'bg-foreground/[0.07] text-muted-foreground',
             )}
           >
             {done ? <Check className="size-[18px]" strokeWidth={3} /> : n}
           </span>
           <div className="grid gap-1 pt-0.5">
-            <h2 className="text-lg leading-tight font-bold tracking-tight sm:text-xl">{title}</h2>
+            <h2 className="text-[19px] leading-tight font-semibold tracking-tight">{title}</h2>
             {description && <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>}
           </div>
         </div>
@@ -252,13 +246,13 @@ export default function App() {
       <div className="aurora" aria-hidden />
       <GlassToaster title="BLA-БЛА" labels={{ less: tx(t('Свернуть', 'Show less')), clear: tx(t('Очистить', 'Clear')) }} />
 
-      <header className="sticky top-0 z-30 border-b border-white/40 bg-background/55 backdrop-blur-xl backdrop-saturate-150 dark:border-white/[0.06] dark:bg-background/50">
+      <header className="sticky top-0 z-30 border-b border-border bg-background/80 backdrop-blur-xl backdrop-saturate-150">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:h-[72px]">
           <button type="button" onClick={() => go('transcribe')} className="flex shrink-0 items-center gap-2.5 rounded-2xl" aria-label="BLA-БЛА">
             <Logo className="size-10" />
             <div className="hidden text-left leading-tight sm:block">
               <div className="font-extrabold tracking-tight">BLA-БЛА</div>
-              <div className="text-[11px] text-muted-foreground">{tx(t('голос → текст', 'voice → text'))}</div>
+              <div className="text-[11px] text-muted-foreground">{tx(t('запись в текст', 'speech to text'))}</div>
             </div>
           </button>
           <nav className="hidden flex-1 justify-center lg:flex">
@@ -298,7 +292,7 @@ export default function App() {
           size="lg"
           value={page}
           onValueChange={go}
-          className="shadow-[0_12px_40px_-12px_rgb(40_20_90/0.35)] backdrop-blur-xl"
+          className="bg-card/85 shadow-[0_8px_30px_-10px_rgb(0_0_0/0.25)] backdrop-blur-xl"
           options={NAV.map((n) => ({ value: n.id, label: n.icon, 'aria-label': tx(n.label) }))}
         />
       </nav>
@@ -306,29 +300,18 @@ export default function App() {
       <main className="mx-auto max-w-6xl px-4 pt-2 pb-10 sm:pt-6">
         {page === 'transcribe' && (
           <div className="space-y-6 sm:space-y-8">
-            <section className="rise-in flex flex-col gap-4 pt-2 sm:pt-4">
-              <h1 className="max-w-3xl text-[34px] leading-[1.05] font-extrabold tracking-[-0.03em] sm:text-5xl lg:text-[56px]">
-                {tx(t('Превращаем запись', 'Turn any recording'))} <span className="text-gradient">{tx(t('в текст', 'into text'))}</span>
+            <section className="rise-in flex flex-col gap-3 pt-2 sm:pt-4">
+              <h1 className="max-w-3xl text-[34px] leading-[1.08] font-bold tracking-[-0.02em] sm:text-[44px]">
+                {tx(t('Превращаем запись в текст', 'Turn any recording into text'))}
               </h1>
               <p className="max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
                 {tx(
                   t(
-                    'Встречи, лекции, интервью, голосовые. Загрузите файл, выберите бесплатный сервис — и через пару минут получите текст с таймкодами.',
-                    'Meetings, lectures, interviews, voice notes. Drop a file, pick a free service — and get text with timestamps in a couple of minutes.',
+                    'Встречи, лекции, интервью, голосовые. Добавьте файл — и через пару минут получите готовый текст. Бесплатно.',
+                    'Meetings, lectures, interviews, voice notes. Add a file and get the text in a couple of minutes. Free.',
                   ),
                 )}
               </p>
-              <div className="flex flex-wrap gap-2 text-[13px] font-medium">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1.5 shadow-sm dark:bg-white/[0.06]">
-                  <Gift className="size-4 text-brand" /> {tx(t('Бесплатно', 'Free'))}
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1.5 shadow-sm dark:bg-white/[0.06]">
-                  <ShieldCheck className="size-4 text-success" /> {tx(t('Файлы не уходят к нам', 'Your files never touch our server'))}
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/70 px-3 py-1.5 shadow-sm dark:bg-white/[0.06]">
-                  <Languages className="size-4 text-brand-2" /> {tx(t('Русский · English · Қазақша', 'Russian · English · Kazakh'))}
-                </span>
-              </div>
             </section>
 
             <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.72fr)] lg:gap-6">
@@ -347,14 +330,14 @@ export default function App() {
                   n={2}
                   title={tx(t('Выберите сервис', 'Choose a service'))}
                   description={tx(
-                    t('Все с бесплатным тарифом. Не знаете, какой — оставьте рекомендованный.', 'All have a free tier. Not sure? Keep the recommended one.'),
+                    t('Не знаете, какой выбрать — оставьте рекомендованный.', 'Not sure which one? Keep the recommended one.'),
                   )}
                   done
                 >
                   <ProviderPicker value={provider.id} onChange={selectProvider} disabled={running} />
-                  <details className="group mt-4 rounded-3xl bg-foreground/[0.03] px-4 py-3 lg:hidden">
-                    <summary className="flex cursor-pointer items-center justify-between gap-2 text-sm font-semibold">
-                      {tf(t('Подробнее о {name}', 'More about {name}'), { name: provider.name })}
+                  <details className="group mt-3 rounded-2xl px-1 py-2 lg:hidden">
+                    <summary className="flex cursor-pointer items-center justify-between gap-2 text-sm font-medium text-brand">
+                      {tf(t('Как получить ключ {name}', 'How to get a {name} key'), { name: provider.name })}
                       <ChevronDown className="chev size-4 transition-transform" />
                     </summary>
                     <div className="mt-3">
@@ -368,8 +351,8 @@ export default function App() {
                   title={tf(t('Вставьте ключ {name}', 'Paste your {name} key'), { name: provider.name })}
                   description={tx(
                     t(
-                      'Ключ — это ваш личный пропуск к сервису. Вводится один раз и запоминается в этом браузере.',
-                      'A key is your personal pass to the service. Enter it once — this browser remembers it.',
+                      'Ключ — это как пароль от сервиса. Его вводят один раз, дальше сайт помнит его сам.',
+                      'A key is like a password for the service. Enter it once and the site remembers it.',
                     ),
                   )}
                   done={!!apiKey}
@@ -383,10 +366,10 @@ export default function App() {
                   )}
                 </Step>
 
-                <section className={cn('panel rise-in overflow-hidden p-5 sm:p-6', currentStep === 4 && !result && 'ring-2 ring-brand/25')}>
+                <section className="panel rise-in overflow-hidden p-5 sm:p-6">
                   <div className="flex flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
-                      <div className="text-lg font-bold tracking-tight sm:text-xl">
+                      <div className="text-[19px] font-semibold tracking-tight">
                         {result ? tx(t('Готово!', 'Done!')) : tx(t('Всё готово к запуску', 'Ready to go'))}
                       </div>
                       <div className="mt-0.5 text-sm text-muted-foreground">{hint}</div>
@@ -436,8 +419,8 @@ export default function App() {
                   <details className="group mt-5 border-t border-foreground/[0.07] pt-4">
                     <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-muted-foreground hover:text-foreground">
                       <SlidersHorizontal className="size-4" />
-                      {tx(t('Тонкие настройки', 'Fine-tuning'))}
-                      <span className="hidden font-normal sm:inline">· {tx(t('язык, спикеры, подсказки', 'language, speakers, hints'))}</span>
+                      {tx(t('Дополнительно', 'More options'))}
+                      <span className="hidden font-normal sm:inline">· {tx(t('язык, разделение по голосам', 'language, speakers'))}</span>
                       <ChevronDown className="chev ml-auto size-4 transition-transform" />
                     </summary>
                     <div className="mt-4 space-y-5">
@@ -471,14 +454,8 @@ export default function App() {
                 <div className="panel p-6">
                   <div className="mb-4 flex items-start justify-between gap-2">
                     <div>
-                      <div className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{tx(t('Ваш сервис', 'Your service'))}</div>
-                      <div className="mt-1 text-2xl font-bold tracking-tight">{provider.name}</div>
-                      <div className="text-sm text-muted-foreground">{tx(provider.vendor)}</div>
-                    </div>
-                    <div className="flex flex-wrap justify-end gap-1">
-                      {provider.tags.includes('ru-en') && <Badge variant="brand">RU+EN</Badge>}
-                      {provider.tags.includes('kk') && <Badge variant="brand">KZ</Badge>}
-                      {provider.tags.includes('diarization') && <Badge variant="secondary">{tx(t('спикеры', 'speakers'))}</Badge>}
+                      <div className="text-sm text-muted-foreground">{tx(t('Выбранный сервис', 'Chosen service'))}</div>
+                      <div className="mt-0.5 text-2xl font-bold tracking-tight">{provider.name}</div>
                     </div>
                   </div>
                   <ProviderDetails provider={provider} />
@@ -490,13 +467,13 @@ export default function App() {
               <div ref={resultRef} className="scroll-mt-24">
                 <section className="panel rise-in p-5 sm:p-7">
                   <div className="mb-5 flex items-start gap-3.5">
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand to-brand-2 text-white">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand text-white">
                       <Wand2 className="size-5" />
                     </span>
                     <div>
-                      <h2 className="text-xl font-bold tracking-tight sm:text-2xl">{tx(t('Результат', 'Result'))}</h2>
+                      <h2 className="text-[22px] font-bold tracking-tight">{tx(t('Результат', 'Result'))}</h2>
                       <p className="mt-0.5 text-sm text-muted-foreground">
-                        {file?.name} · {provider.name}. {tx(t('Текст можно поправить прямо здесь.', 'You can edit the text right here.'))}
+                        {tx(t('Текст можно поправить прямо здесь.', 'You can edit the text right here.'))}
                       </p>
                     </div>
                   </div>
@@ -517,8 +494,8 @@ export default function App() {
           <ShieldCheck className="mr-1 inline size-3.5 align-[-2px]" />
           {tx(
             t(
-              'Ключи и файлы не покидают ваш браузер — кроме запроса к выбранному сервису',
-              'Keys and files never leave your browser — except for the request to the service you pick',
+              'Ваши файлы и ключи не хранятся у нас — они остаются на вашем устройстве',
+              'Your files and keys are never stored by us — they stay on your device',
             ),
           )}
         </div>

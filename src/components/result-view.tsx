@@ -16,10 +16,9 @@ type Format = 'txt' | 'md' | 'srt' | 'vtt' | 'json'
 const FORMATS: { id: Format; label: L; needsSegments?: boolean }[] = [
   { id: 'txt', label: t('простой текст', 'plain text') },
   { id: 'md', label: t('для заметок', 'for notes') },
-  { id: 'srt', label: t('субтитры', 'subtitles'), needsSegments: true },
-  { id: 'vtt', label: t('субтитры для веба', 'web subtitles'), needsSegments: true },
-  { id: 'json', label: t('для разработчиков', 'for developers') },
-]
+  { id: 'srt', label: t('субтитры для видео', 'video subtitles'), needsSegments: true },
+  { id: 'vtt', label: t('субтитры для сайта', 'website subtitles'), needsSegments: true },
+  ]
 
 /** Состояние правок сбрасывается через `key` у родителя. */
 export function ResultView({ result, baseName, onEdit }: { result: TranscriptResult; baseName: string; onEdit?: (text: string) => void }) {
@@ -44,10 +43,7 @@ export function ResultView({ result, baseName, onEdit }: { result: TranscriptRes
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-1.5">
         <Badge variant="secondary">{tf(t('{n} слов', '{n} words'), { n: words })}</Badge>
-        <Badge variant="secondary">{tf(t('{n} символов', '{n} characters'), { n: text.length })}</Badge>
-        {result.language && <Badge variant="secondary">{tf(t('язык: {l}', 'language: {l}'), { l: result.language })}</Badge>}
-        {segs.length > 0 && <Badge variant="secondary">{tf(t('{n} фрагментов', '{n} segments'), { n: segs.length })}</Badge>}
-        {speakers.size > 0 && <Badge variant="secondary">{tf(t('{n} спикер(а)', '{n} speaker(s)'), { n: speakers.size })}</Badge>}
+        {speakers.size > 0 && <Badge variant="secondary">{tf(t('голосов: {n}', 'voices: {n}'), { n: speakers.size })}</Badge>}
         {result.duration != null && <Badge variant="secondary">{formatDuration(result.duration)}</Badge>}
       </div>
 
@@ -59,7 +55,6 @@ export function ResultView({ result, baseName, onEdit }: { result: TranscriptRes
           items={[
             { value: 'text', label: tx(t('Текст', 'Text')) },
             ...(segs.length ? [{ value: 'segments' as View, label: tx(t('С таймкодами', 'Timestamps')) }] : []),
-            { value: 'json', label: 'JSON' },
           ]}
         />
         <div className="flex flex-wrap items-center gap-2">
@@ -91,28 +86,15 @@ export function ResultView({ result, baseName, onEdit }: { result: TranscriptRes
             setText(e.target.value)
             onEdit?.(e.target.value)
           }}
-          className="max-h-[60vh] min-h-64 rounded-3xl bg-white/90 p-5 text-[16px] leading-relaxed dark:bg-white/[0.04]"
+          className="max-h-[60vh] min-h-64 rounded-2xl p-4 text-[17px] leading-relaxed"
           aria-label={tx(t('Текст транскрибации', 'Transcript text'))}
         />
       ) : (
-        <pre className="max-h-[60vh] min-h-64 overflow-auto rounded-3xl border bg-white/70 p-5 dark:bg-white/[0.03] font-mono text-xs leading-relaxed whitespace-pre-wrap">
+        <pre className="max-h-[60vh] min-h-64 overflow-auto rounded-2xl bg-[rgb(120_120_128/0.1)] p-4 text-sm leading-relaxed whitespace-pre-wrap">
           {shown}
         </pre>
       )}
 
-      {result.rateLimit && (
-        <details className="rounded-2xl bg-foreground/[0.03] px-3 py-2 text-xs">
-          <summary className="cursor-pointer text-muted-foreground">{tx(t('Что сервис сообщил о лимитах', 'What the service reported about limits'))}</summary>
-          <div className="mt-2 grid gap-1 font-mono">
-            {Object.entries(result.rateLimit).map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-4">
-                <span className="text-muted-foreground">{k}</span>
-                <span>{v}</span>
-              </div>
-            ))}
-          </div>
-        </details>
-      )}
     </div>
   )
 }

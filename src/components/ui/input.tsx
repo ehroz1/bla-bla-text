@@ -2,7 +2,7 @@ import * as React from 'react'
 import { cn } from '@/lib/utils'
 
 const field =
-  'w-full min-w-0 rounded-2xl border border-input bg-white/80 text-base outline-none transition-[color,box-shadow,border-color] placeholder:text-muted-foreground/80 focus-visible:border-brand/60 focus-visible:ring-4 focus-visible:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-white/[0.06]'
+  'w-full min-w-0 rounded-xl border border-transparent bg-[rgb(120_120_128/0.1)] text-base outline-none transition-[color,box-shadow,border-color] placeholder:text-muted-foreground focus-visible:border-brand/50 focus-visible:ring-4 focus-visible:ring-brand/15 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[rgb(120_120_128/0.24)]'
 
 export function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
   return (

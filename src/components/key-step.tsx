@@ -29,7 +29,7 @@ export function KeyStep({
   return (
     <div className="space-y-4">
       {!apiKey && (
-        <div className="flex flex-col gap-3 rounded-3xl bg-gradient-to-br from-brand/[0.09] via-brand-2/[0.06] to-brand-3/[0.08] p-4 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-3 rounded-2xl bg-foreground/[0.035] p-4 sm:flex-row sm:items-center dark:bg-white/[0.05]">
           <div className="flex-1 text-sm leading-relaxed">
             <div className="font-semibold">{tx(t('Ещё нет ключа? Это бесплатно', 'No key yet? It is free'))}</div>
             <div className="text-muted-foreground">
@@ -69,7 +69,7 @@ export function KeyStep({
                 onKey(k)
                 store.setKey(provider.id, k)
               }}
-              className={cn('pr-11 font-mono placeholder:font-sans', apiKey && 'border-success/40 bg-success/[0.04]')}
+              className={cn('pr-11 font-mono placeholder:font-sans', apiKey && 'border-success/40')}
             />
             <button
               type="button"
@@ -111,7 +111,7 @@ export function KeyStep({
             <ChevronDown className="chev size-4 transition-transform" />
           </summary>
           <div className="mt-3">
-            <LimitsPanel provider={provider} apiKey={apiKey} fetchFn={fetchFn} />
+            <LimitsPanel provider={provider} apiKey={apiKey} fetchFn={fetchFn} compact />
           </div>
         </details>
       )}
@@ -146,10 +146,10 @@ export function LimitsPanel({
   }
 
   return (
-    <div className="space-y-3 rounded-3xl border border-foreground/[0.07] bg-white/50 p-4 text-sm dark:bg-white/[0.03]">
+    <div className="space-y-3 rounded-2xl bg-foreground/[0.035] p-4 text-sm dark:bg-white/[0.05]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 font-medium">
-          <Gauge className="size-4" /> {tx(t('Лимиты', 'Limits'))}
+          <Gauge className="size-4" /> {tx(t('Остаток', 'Balance'))}
         </div>
         {provider.checkLimits ? (
           <Button size="sm" variant="outline" disabled={!apiKey || state.loading} onClick={check}>
@@ -158,20 +158,20 @@ export function LimitsPanel({
           </Button>
         ) : (
           <ButtonLink size="sm" variant="outline" href={provider.keyUrl}>
-            {tx(t('Смотреть в кабинете', 'View in dashboard'))}
+            {tx(t('Посмотреть на сайте сервиса', 'See on the service site'))}
           </ButtonLink>
         )}
       </div>
 
       {!compact && (
         <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="rounded-2xl bg-foreground/[0.04] p-2.5">
-            <div className="text-muted-foreground">{tx(t('Сегодня через BLA-БЛА', 'Today via BLA-БЛА'))}</div>
+          <div className="rounded-xl bg-card p-2.5">
+            <div className="text-muted-foreground">{tx(t('Сегодня', 'Today'))}</div>
             <div className="mt-0.5 font-medium">
               {formatDuration(today.seconds)} · {tf(t('{n} файл(ов)', '{n} file(s)'), { n: today.requests })}
             </div>
           </div>
-          <div className="rounded-2xl bg-foreground/[0.04] p-2.5">
+          <div className="rounded-xl bg-card p-2.5">
             <div className="text-muted-foreground">{tx(L_THIS_MONTH)}</div>
             <div className="mt-0.5 font-medium">
               {formatDuration(month.seconds)} · {tf(t('{n} файл(ов)', '{n} file(s)'), { n: month.requests })}

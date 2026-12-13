@@ -1,6 +1,5 @@
-import { CheckCircle2, CircleDashed, ExternalLink, History, Trash2 } from 'lucide-react'
+import { CheckCircle2, ChevronDown, ExternalLink, History, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { LangMeter } from '@/components/lang-meter'
 import { LimitsPanel } from '@/components/key-step'
 import { ResultView } from '@/components/result-view'
 import { Button, ButtonLink } from '@/components/ui/button'
@@ -12,20 +11,15 @@ import { formatDuration } from '@/lib/utils'
 import { providerById, providers } from '@/providers'
 import { makeFetch } from '@/providers/http'
 import { locale, t, tf, tx } from '@/lib/i18n'
-import { CARD_TEXT } from '@/providers/langs'
+import { CARD_SIMPLE, simpleFree, simpleHint } from '@/providers/simple'
 
 export function LimitsPage({ prefs }: { prefs: Prefs }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div>
-        <h1 className="rise-in pt-2 text-3xl font-extrabold tracking-[-0.03em] sm:text-4xl">{tx(t('Сервисы и лимиты', 'Services & limits'))}</h1>
-        <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted-foreground">
-          {tx(
-            t(
-              'Бесплатные тарифы, ограничения и ваш расход. Кнопка «Проверить» спрашивает остаток у самого сервиса — там, где API это позволяет. Счётчик «через BLA-БЛА» ведётся локально в браузере.',
-              'Free tiers, limits and your usage. The “Check” button asks the service itself for the remaining balance, where its API allows it. The “via BLA-БЛА” counter is kept locally in your browser.',
-            ),
-          )}
+        <h1 className="rise-in pt-2 text-[34px] font-bold tracking-[-0.02em]">{tx(t('Сервисы', 'Services'))}</h1>
+        <p className="mt-1 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
+          {tx(t('Все сервисы, через которые можно распознать запись, и где взять для них ключ.', 'All the services that can turn your recording into text, and where to get a key for each.'))}
         </p>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -33,39 +27,31 @@ export function LimitsPage({ prefs }: { prefs: Prefs }) {
           const key = store.getKey(p.id)
           const fetchFn = makeFetch(prefs.useProxyFor[p.id] ? prefs.corsProxy : undefined)
           return (
-            <Card key={p.id} className="gap-4">
-              <CardHeader>
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <CardTitle>{p.name}</CardTitle>
-                    <CardDescription>{tx(p.vendor)}</CardDescription>
-                  </div>
-                  {key ? (
-                    <Badge variant="success">
-                      <CheckCircle2 /> {tx(t('ключ сохранён', 'key saved'))}
-                    </Badge>
-                  ) : (
-                    <Badge variant="outline">
-                      <CircleDashed /> {tx(t('нет ключа', 'no key'))}
-                    </Badge>
-                  )}
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <LangMeter provider={p} />
-                <div className="flex flex-wrap gap-1">
-                  <Badge variant="success">{tx(p.free)}</Badge>
-                  <Badge variant="outline">
-                    {tx(t('карта', 'card'))}: {tx(CARD_TEXT[p.card])}
+            <section key={p.id} className="panel flex flex-col gap-3 p-5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="text-[17px] font-semibold">{p.name}</div>
+                {key ? (
+                  <Badge variant="success">
+                    <CheckCircle2 /> {tx(t('ключ сохранён', 'key saved'))}
                   </Badge>
+                ) : (
+                  <Badge variant="secondary">{tx(t('нет ключа', 'no key'))}</Badge>
+                )}
+              </div>
+              <p className="text-sm leading-relaxed text-muted-foreground">{tx(simpleHint(p.id, p.tagline))}</p>
+              <div className="text-sm">
+                {tx(simpleFree(p.id, p.free))} · {tx(CARD_SIMPLE[p.card])}
+              </div>
+              {key && p.checkLimits ? (
+                <LimitsPanel provider={p} apiKey={key} fetchFn={fetchFn} compact />
+              ) : (
+                <div>
+                  <ButtonLink href={p.keyUrl} size="sm" variant="outline">
+                    {key ? tx(t('Открыть сайт сервиса', 'Open the service site')) : tx(t('Получить ключ', 'Get a key'))} <ExternalLink />
+                  </ButtonLink>
                 </div>
-                <div className="text-sm text-muted-foreground">{tx(p.pricing)}</div>
-                <LimitsPanel provider={p} apiKey={key} fetchFn={fetchFn} />
-                <ButtonLink href={p.keyUrl} size="sm" variant="ghost">
-                  <ExternalLink /> {tx(t('Кабинет и ключи', 'Dashboard & keys'))}
-                </ButtonLink>
-              </CardContent>
-            </Card>
+              )}
+            </section>
           )
         })}
       </div>
@@ -94,7 +80,7 @@ export function HistoryPage() {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h1 className="rise-in pt-2 text-3xl font-extrabold tracking-[-0.03em] sm:text-4xl">{tx(t('История', 'History'))}</h1>
+        <h1 className="rise-in pt-2 text-[34px] font-bold tracking-[-0.02em]">{tx(t('История', 'History'))}</h1>
         <Button
           size="sm"
           variant="outline"
@@ -150,20 +136,52 @@ export function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Pr
   const [test, setTest] = useState<string>('')
   return (
     <div className="space-y-4">
-      <h1 className="rise-in pt-2 text-3xl font-extrabold tracking-[-0.03em] sm:text-4xl">{tx(t('Настройки', 'Settings'))}</h1>
+      <h1 className="rise-in pt-2 text-[34px] font-bold tracking-[-0.02em]">{tx(t('Настройки', 'Settings'))}</h1>
       <Card>
         <CardHeader>
-          <CardTitle>{tx(t('CORS-прокси', 'CORS proxy'))}</CardTitle>
+          <CardTitle>{tx(t('Ваши данные', 'Your data'))}</CardTitle>
           <CardDescription>
             {tx(
               t(
-                'Некоторые сервисы (Deepgram, Yandex SpeechKit и др.) не принимают запросы напрямую из браузера. Для них нужен свой маленький прокси — бесплатный Cloudflare Worker разворачивается за 5 минут.',
-                'Some services (Deepgram, Yandex SpeechKit and others) refuse requests made directly from a browser. They need your own small proxy — a free Cloudflare Worker takes about 5 minutes to deploy.',
+                'Ключи, история и настройки хранятся только на этом устройстве. Мы их не видим.',
+                'Keys, history and settings are kept only on this device. We never see them.',
               ),
             )}
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent>
+          <Button
+            variant="destructive"
+            onClick={() => {
+              if (confirm(tx(t('Удалить все ключи, историю и настройки из этого браузера?', 'Delete all keys, history and settings from this browser?')))) {
+                store.clearAll()
+                location.reload()
+              }
+            }}
+          >
+            <Trash2 /> {tx(t('Удалить всё', 'Delete everything'))}
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{tx(t('Прокси — для опытных', 'Proxy — for advanced users'))}</CardTitle>
+          <CardDescription>
+            {tx(
+              t(
+                'Нужен только для пары сервисов (Deepgram и Yandex). Если вы ими не пользуетесь — здесь ничего делать не нужно.',
+                'Only needed for a couple of services (Deepgram and Yandex). If you don’t use them, there is nothing to do here.',
+              ),
+            )}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <details className="group">
+          <summary className="flex w-fit cursor-pointer items-center gap-1.5 text-sm font-medium text-brand">
+            {tx(t('Как настроить', 'How to set it up'))} <ChevronDown className="chev size-4 transition-transform" />
+          </summary>
+          <div className="mt-4 space-y-4">
           <ol className="list-decimal space-y-1 pl-5 text-sm">
             <li>
               {tx(t('Зайдите на', 'Go to'))}{' '}
@@ -229,7 +247,7 @@ export function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Pr
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
             {providers.map((p) => (
-              <div key={p.id} className="flex items-center justify-between gap-2 rounded-2xl bg-foreground/[0.035] px-3.5 py-2.5 text-sm">
+              <div key={p.id} className="flex items-center justify-between gap-2 rounded-xl bg-foreground/[0.035] px-3.5 py-2.5 text-sm dark:bg-white/[0.05]">
                 <span>
                   {p.name}{' '}
                   {p.cors === 'no' && (
@@ -246,35 +264,11 @@ export function SettingsPage({ prefs, onPrefs }: { prefs: Prefs; onPrefs: (p: Pr
               </div>
             ))}
           </div>
+          </div>
+          </details>
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{tx(t('Данные в браузере', 'Data in your browser'))}</CardTitle>
-          <CardDescription>
-            {tx(
-              t(
-                'Ключи, настройки, история и счётчики хранятся только в localStorage этого браузера. Сервер у BLA-БЛА отсутствует.',
-                'Keys, settings, history and counters are stored only in this browser’s localStorage. BLA-БЛА has no server.',
-              ),
-            )}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button
-            variant="destructive"
-            onClick={() => {
-              if (confirm(tx(t('Удалить все ключи, историю и настройки из этого браузера?', 'Delete all keys, history and settings from this browser?')))) {
-                store.clearAll()
-                location.reload()
-              }
-            }}
-          >
-            <Trash2 /> {tx(t('Стереть всё', 'Erase everything'))}
-          </Button>
-        </CardContent>
-      </Card>
     </div>
   )
 }
