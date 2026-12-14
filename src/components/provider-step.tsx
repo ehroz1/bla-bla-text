@@ -57,15 +57,44 @@ export function ProviderPicker({
         )
       })}
       {hidden > 0 && (
-        <button
-          type="button"
-          onClick={() => setExpanded(true)}
-          className="relative flex w-full items-center justify-center gap-1 px-4 py-3 text-sm font-medium text-brand hover:bg-foreground/[0.03]"
-        >
+        <div className="relative flex justify-center px-4 py-3">
           <span aria-hidden className="absolute top-0 right-0 left-4 h-px bg-border" />
-          {tf(t('Ещё {n} сервисов', '{n} more services'), { n: hidden })} <ChevronDown className="size-4" />
-        </button>
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand/10 px-4 text-sm font-semibold text-brand transition-colors hover:bg-brand/15"
+          >
+            {tf(t('Показать ещё {n}', 'Show {n} more'), { n: hidden })} <ChevronDown className="size-4" />
+          </button>
+        </div>
       )}
+    </div>
+  )
+}
+
+/** The chosen service as one row, with a way to change it: most people keep the recommended one. */
+export function ProviderSummary({ provider, onEdit, disabled }: { provider: Provider; onEdit: () => void; disabled?: boolean }) {
+  const hasKey = !!store.getKey(provider.id)
+  return (
+    <div className="flex items-center gap-3 rounded-2xl bg-foreground/[0.035] px-4 py-3.5 dark:bg-white/[0.05]">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="font-semibold">{provider.name}</span>
+          {provider.id === RECOMMENDED && <span className="text-xs font-medium text-brand">{tx(t('Рекомендуем', 'Recommended'))}</span>}
+        </div>
+        <div className="mt-0.5 text-sm leading-snug text-muted-foreground">
+          {tx(simpleFree(provider.id, provider.free))} · {tx(CARD_SIMPLE[provider.card])}
+          {hasKey && <span className="text-success"> · {tx(t('ключ сохранён', 'key saved'))}</span>}
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={onEdit}
+        disabled={disabled}
+        className="h-9 shrink-0 rounded-full px-3.5 text-sm font-semibold text-brand transition-colors hover:bg-brand/10 disabled:opacity-50"
+      >
+        {tx(t('Изменить', 'Change'))}
+      </button>
     </div>
   )
 }

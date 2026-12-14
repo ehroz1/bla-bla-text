@@ -63,26 +63,22 @@ export function FileStep({
           if (f) onFile(f)
         }}
         className={cn(
-          'group relative flex w-full cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl border-2 border-dashed px-6 py-10 text-center transition-all outline-none focus-visible:ring-4 focus-visible:ring-brand/20 sm:py-12',
+          'group relative flex w-full cursor-pointer items-center gap-4 overflow-hidden rounded-2xl border-2 border-dashed px-5 py-6 text-left transition-all outline-none focus-visible:ring-4 focus-visible:ring-brand/20 sm:justify-center sm:py-8',
           drag
             ? 'border-brand bg-brand/[0.06]'
             : 'border-foreground/15 hover:border-brand/50 hover:bg-brand/[0.03]',
         )}
       >
-        <div className="flex size-14 items-center justify-center rounded-full bg-brand/10 text-brand">
-          <Upload className="size-6" strokeWidth={2.2} />
+        <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand">
+          <Upload className="size-5" strokeWidth={2.2} />
         </div>
-        <div className="space-y-1.5">
+        <div className="min-w-0 space-y-0.5">
           <div className="text-[17px] font-semibold">
-            <span className="hidden sm:inline">{tx(t('Перетащите запись сюда', 'Drop your recording here'))}</span>
+            <span className="hidden sm:inline">{tx(t('Перетащите или выберите файл', 'Drop or choose a file'))}</span>
             <span className="sm:hidden">{tx(t('Выберите запись', 'Choose a recording'))}</span>
           </div>
-          <div className="text-sm text-muted-foreground">
-            <span className="hidden sm:inline">{tx(t('или нажмите, чтобы выбрать файл', 'or click to choose a file'))}</span>
-            <span className="sm:hidden">{tx(t('Нажмите, чтобы открыть файлы', 'Tap to open your files'))}</span>
-          </div>
+          <div className="text-sm text-muted-foreground">{tx(t('Аудио или видео любой длины', 'Audio or video of any length'))}</div>
         </div>
-        <div className="text-xs text-muted-foreground">{tx(t('Подойдёт любое аудио или видео', 'Any audio or video file works'))}</div>
         {input}
       </div>
     )

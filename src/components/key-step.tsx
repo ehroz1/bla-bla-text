@@ -1,4 +1,4 @@
-import { ChevronDown, Eye, EyeOff, Gauge, KeyRound, Loader2, Lock, Trash2 } from 'lucide-react'
+import { Check, ChevronDown, Eye, EyeOff, Gauge, KeyRound, Loader2, Lock, Trash2 } from 'lucide-react'
 import { KeyGuide } from '@/components/provider-step'
 import { cn } from '@/lib/utils'
 import { useState } from 'react'
@@ -26,6 +26,47 @@ export function KeyStep({
 }) {
   const [show, setShow] = useState(false)
   const [guide, setGuide] = useState(false)
+  // A saved key folds into one line; "Change" opens the field again.
+  const [editing, setEditing] = useState(!apiKey)
+  const limits = apiKey && (
+    <details className="group">
+      <summary className="flex w-fit cursor-pointer items-center gap-1.5 rounded-full px-1 text-sm font-medium text-brand">
+        <Gauge className="size-4" /> {tx(t('Сколько ещё осталось?', 'How much is left?'))}
+        <ChevronDown className="chev size-4 transition-transform" />
+      </summary>
+      <div className="mt-3">
+        <LimitsPanel provider={provider} apiKey={apiKey} fetchFn={fetchFn} compact />
+      </div>
+    </details>
+  )
+
+  if (apiKey && !editing) {
+    return (
+      <div className="space-y-3">
+        <div className="flex items-center gap-3 rounded-2xl bg-foreground/[0.035] px-4 py-3 dark:bg-white/[0.05]">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-success/15 text-success">
+            <Check className="size-4" strokeWidth={3} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold">{tx(t('Ключ сохранён', 'Key saved'))}</div>
+            <div className="truncate font-mono text-xs text-muted-foreground">
+              {apiKey.slice(0, 4)}••••••••{apiKey.slice(-4)}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            disabled={disabled}
+            className="h-9 shrink-0 rounded-full px-3.5 text-sm font-semibold text-brand transition-colors hover:bg-brand/10 disabled:opacity-50"
+          >
+            {tx(t('Изменить', 'Change'))}
+          </button>
+        </div>
+        {limits}
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-4">
       {!apiKey && (
@@ -51,7 +92,7 @@ export function KeyStep({
       {!apiKey && guide && <KeyGuide provider={provider} />}
 
       <div className="grid gap-2">
-        <Label htmlFor="api-key">
+        <Label htmlFor="api-key" className="sr-only">
           {tx(t('Ключ', 'Key'))} {provider.name}
         </Label>
         <div className="flex gap-2">
@@ -94,6 +135,11 @@ export function KeyStep({
               <Trash2 />
             </Button>
           )}
+          {apiKey && (
+            <Button onClick={() => setEditing(false)} disabled={disabled}>
+              {tx(t('Готово', 'Done'))}
+            </Button>
+          )}
         </div>
         <p className="flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
           <Lock className="mt-0.5 size-3.5 shrink-0" />
@@ -104,17 +150,7 @@ export function KeyStep({
           </span>
         </p>
       </div>
-      {apiKey && (
-        <details className="group">
-          <summary className="flex w-fit cursor-pointer items-center gap-1.5 rounded-full px-1 text-sm font-medium text-brand">
-            <Gauge className="size-4" /> {tx(t('Сколько ещё осталось?', 'How much is left?'))}
-            <ChevronDown className="chev size-4 transition-transform" />
-          </summary>
-          <div className="mt-3">
-            <LimitsPanel provider={provider} apiKey={apiKey} fetchFn={fetchFn} compact />
-          </div>
-        </details>
-      )}
+      {limits}
     </div>
   )
 }
