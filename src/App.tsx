@@ -23,7 +23,7 @@ import { GlassActionButton, GlassButton, GlassTabs } from '@/components/liquid-g
 import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
 import { Logo } from '@/components/logo'
 import { HistoryPage, LimitsPage, SettingsPage } from '@/components/pages'
-import { CorsNote, ProviderDetails, ProviderPicker } from '@/components/provider-step'
+import { CorsNote, ProviderPicker } from '@/components/provider-step'
 import { ResultView } from '@/components/result-view'
 import { defaultSettings, SettingsStep } from '@/components/settings-step'
 import { Button } from '@/components/ui/button'
@@ -299,7 +299,7 @@ export default function App() {
 
       <main className="mx-auto max-w-6xl px-4 pt-2 pb-10 sm:pt-6">
         {page === 'transcribe' && (
-          <div className="space-y-6 sm:space-y-8">
+          <div className="mx-auto max-w-3xl space-y-6 sm:space-y-8">
             <section className="rise-in flex flex-col gap-3 pt-2 sm:pt-4">
               <h1 className="max-w-3xl text-[34px] leading-[1.08] font-bold tracking-[-0.02em] sm:text-[44px]">
                 {tx(t('Превращаем запись в текст', 'Turn any recording into text'))}
@@ -314,7 +314,7 @@ export default function App() {
               </p>
             </section>
 
-            <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.72fr)] lg:gap-6">
+            <div>
               <div className="space-y-5">
                 <Step
                   n={1}
@@ -335,15 +335,6 @@ export default function App() {
                   done
                 >
                   <ProviderPicker value={provider.id} onChange={selectProvider} disabled={running} />
-                  <details className="group mt-3 rounded-2xl px-1 py-2 lg:hidden">
-                    <summary className="flex cursor-pointer items-center justify-between gap-2 text-sm font-medium text-brand">
-                      {tf(t('Как получить ключ {name}', 'How to get a {name} key'), { name: provider.name })}
-                      <ChevronDown className="chev size-4 transition-transform" />
-                    </summary>
-                    <div className="mt-3">
-                      <ProviderDetails provider={provider} />
-                    </div>
-                  </details>
                 </Step>
 
                 <Step
@@ -359,7 +350,7 @@ export default function App() {
                   active={currentStep === 3}
                 >
                   <KeyStep provider={provider} apiKey={apiKey} onKey={setApiKey} fetchFn={fetchFn} disabled={running} />
-                  {provider.cors === 'no' && !useProxy && (
+                  {provider.cors !== 'yes' && !useProxy && (
                     <div className="mt-4">
                       <CorsNote provider={provider} />
                     </div>
@@ -450,17 +441,6 @@ export default function App() {
                 </section>
               </div>
 
-              <aside className="hidden lg:sticky lg:top-24 lg:block lg:max-h-[calc(100svh-7rem)] lg:overflow-y-auto lg:rounded-[28px]">
-                <div className="panel p-6">
-                  <div className="mb-4 flex items-start justify-between gap-2">
-                    <div>
-                      <div className="text-sm text-muted-foreground">{tx(t('Выбранный сервис', 'Chosen service'))}</div>
-                      <div className="mt-0.5 text-2xl font-bold tracking-tight">{provider.name}</div>
-                    </div>
-                  </div>
-                  <ProviderDetails provider={provider} />
-                </div>
-              </aside>
             </div>
 
             {result && (

@@ -70,28 +70,6 @@ export function ProviderPicker({
   )
 }
 
-/** What a regular person needs to know about the chosen service: what it is good at, what it costs, how to get a key. */
-export function ProviderDetails({ provider }: { provider: Provider }) {
-  return (
-    <div className="space-y-4 text-sm">
-      <p className="leading-relaxed text-muted-foreground">{tx(simpleHint(provider.id, provider.tagline))}</p>
-      <div className="overflow-hidden rounded-2xl bg-foreground/[0.035] dark:bg-white/[0.05]">
-        <div className="flex items-center justify-between gap-3 px-4 py-3">
-          <span className="text-muted-foreground">{tx(t('Цена', 'Price'))}</span>
-          <span className="text-right font-medium">{tx(simpleFree(provider.id, provider.free))}</span>
-        </div>
-        <div className="relative flex items-center justify-between gap-3 px-4 py-3">
-          <span aria-hidden className="absolute top-0 right-0 left-4 h-px bg-border" />
-          <span className="text-muted-foreground">{tx(t('Банковская карта', 'Bank card'))}</span>
-          <span className="font-medium">{tx(provider.card === 'no' ? t('Не нужна', 'Not needed') : t('Нужна', 'Needed'))}</span>
-        </div>
-      </div>
-      <KeyGuide provider={provider} />
-      {provider.cors !== 'yes' && <CorsNote provider={provider} />}
-    </div>
-  )
-}
-
 /** Step-by-step: how to get a key for this service. */
 export function KeyGuide({ provider, defaultOpen = true }: { provider: Provider; defaultOpen?: boolean }) {
   return (
