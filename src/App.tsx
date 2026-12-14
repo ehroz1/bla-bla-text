@@ -12,7 +12,6 @@ import {
   Monitor,
   Moon,
   Settings,
-  ShieldCheck,
   SlidersHorizontal,
   Square,
   Sun,
@@ -418,10 +417,6 @@ export default function App() {
                     'Meetings, lectures, interviews, voice notes. Add a file and get the text in a couple of minutes. Free.',
                   ),
                 )}
-              </p>
-              <p className="flex items-center gap-1.5 text-sm font-medium text-success">
-                <ShieldCheck className="size-4 shrink-0" />
-                {tx(t('Файлы и ключи остаются на вашем устройстве — у нас нет сервера', 'Files and keys stay on your device — we have no server'))}
               </p>
             </section>
 

@@ -11,9 +11,10 @@ import type { TranscriptResult } from '@/providers/types'
 import { type L, t, tf, tx } from '@/lib/i18n'
 
 type View = 'text' | 'segments' | 'json'
-type Format = 'txt' | 'md' | 'srt' | 'vtt' | 'json'
+type Format = 'txt' | 'docx' | 'md' | 'srt' | 'vtt' | 'json'
 
 const FORMATS: { id: Format; label: L; needsSegments?: boolean }[] = [
+  { id: 'docx', label: t('документ Word', 'Word document') },
   { id: 'txt', label: t('простой текст', 'plain text') },
   { id: 'md', label: t('для заметок', 'for notes') },
   { id: 'srt', label: t('субтитры для видео', 'video subtitles'), needsSegments: true },

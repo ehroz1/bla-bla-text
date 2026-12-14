@@ -1,3 +1,4 @@
+import { makeDocx } from '@/lib/docx'
 import type { Segment, TranscriptResult } from '@/providers/types'
 
 function ts(sec: number, sep: ',' | '.') {
@@ -40,11 +41,13 @@ export function download(content: string | Blob, fileName: string, mime = 'text/
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function exportResult(result: TranscriptResult, format: 'txt' | 'srt' | 'vtt' | 'json' | 'md', baseName: string) {
+export function exportResult(result: TranscriptResult, format: 'txt' | 'docx' | 'srt' | 'vtt' | 'json' | 'md', baseName: string) {
   const segs = result.segments ?? []
   switch (format) {
     case 'txt':
       return download(result.text, `${baseName}.txt`)
+    case 'docx':
+      return download(makeDocx(baseName, result.text), `${baseName}.docx`)
     case 'md':
       return download(
         `# ${baseName}\n\n` + (segs.length ? toTimestampedText(segs).replace(/\n/g, '  \n') : result.text) + '\n',
