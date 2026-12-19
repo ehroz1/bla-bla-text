@@ -61,6 +61,76 @@ for (const [key, mock] of cases) {
     await page.close()
   }
 }
+// AI-правка через OpenRouter: распознаём через Groq (мок), затем правим текст (мок OpenRouter).
+// Первая модель отвечает 429 — проверяем переход на запасную бесплатную.
+if (!only.length || only.includes('openrouter')) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+  const errors = []
+  const chat = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.route('https://fonts.googleapis.com/**', (r) => r.abort())
+  await page.route(mocks.groq.match, async (route) => route.fulfill(await mocks.groq.respond(route.request())))
+  await page.route('https://openrouter.ai/api/v1/**', async (route) => {
+    const req = route.request()
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    if (req.url().endsWith('/models'))
+      return route.fulfill({
+        status: 200,
+        headers: cors,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            { id: 'paid/model', name: 'Paid', context_length: 9, pricing: { prompt: '0.000001', completion: '0.000002' } },
+            { id: 'openrouter/free', name: 'Free Models Router', context_length: 200000, pricing: { prompt: '0', completion: '0' } },
+            { id: 'vendor/good:free', name: 'Vendor: Good (free)', context_length: 100000, pricing: { prompt: '0', completion: '0' } },
+            { id: 'vendor/music', name: 'Music', pricing: { prompt: '0', completion: '0' }, architecture: { output_modalities: ['audio'] } },
+          ],
+        }),
+      })
+    const body = JSON.parse(req.postData())
+    chat.push({ model: body.model, auth: req.headers().authorization })
+    if (chat.length === 1) return route.fulfill({ status: 429, headers: cors, contentType: 'application/json', body: JSON.stringify({ error: { message: 'Rate limit exceeded: free-models-per-day' } }) })
+    return route.fulfill({
+      status: 200,
+      headers: cors,
+      contentType: 'application/json',
+      body: JSON.stringify({ model: body.model, choices: [{ message: { content: 'Привет! Это тестовая транскрипция.' } }] }),
+    })
+  })
+  await page.addInitScript(() => {
+    localStorage.setItem('bbt:prefs', JSON.stringify({ provider: 'groq', prepare: 'mp3', corsProxy: '', useProxyFor: {}, theme: 'light', lang: 'ru' }))
+    localStorage.setItem('bbt:key:groq', JSON.stringify('test-key'))
+    localStorage.setItem('bbt:key:openrouter', JSON.stringify('sk-or-test'))
+  })
+  await page.goto(url)
+  await page.setInputFiles('input[type=file]', join(fixtures, 'short.wav'))
+  await page.getByText(/^\d+:\d\d$/).first().waitFor({ timeout: 20000 })
+  await page.getByRole('button', { name: /Распознать через/ }).click()
+  await page.getByText(/^Результат$/).waitFor({ timeout: 60000 })
+  await page.getByText('AI-правка текста').click()
+  const options = await page.locator('#openrouter-model option').allInnerTexts()
+  await page.getByRole('button', { name: 'Править текст' }).click()
+  const out = page.locator('textarea[aria-label="Текст после AI-правки"]')
+  await out.waitFor({ timeout: 20000 })
+  const edited = await out.inputValue()
+  await page.getByRole('button', { name: 'Заменить текст транскрипта' }).click()
+  const replaced = await page.locator('textarea[aria-label="Текст транскрибации"]').inputValue()
+  const problems = [
+    options.length !== 2 && `free-only list: ${JSON.stringify(options)}`,
+    chat[0]?.model !== 'openrouter/free' && `first model ${chat[0]?.model}`,
+    chat[1]?.model !== 'vendor/good:free' && `fallback model ${chat[1]?.model}`,
+    chat[0]?.auth !== 'Bearer sk-or-test' && 'no bearer',
+    edited !== 'Привет! Это тестовая транскрипция.' && `edited=${edited}`,
+    replaced !== edited && 'not applied',
+    errors.length && `page errors: ${errors}`,
+  ].filter(Boolean)
+  if (problems.length) failed++
+  console.log(`${problems.length ? 'FAIL' : 'PASS'} openrouter ai-edit: ${chat.length} chat req${problems.length ? ' — ' + problems.join('; ') : ''}`)
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/openrouter-ai-edit.png`, fullPage: true })
+  await page.close()
+}
+
 await browser.close()
 server.close()
 process.exit(failed ? 1 : 0)

@@ -1,4 +1,5 @@
 import type { Lang } from '@/lib/i18n'
+import { defaultEditPrefs, type EditPrefs } from '@/lib/openrouter'
 import type { SettingValues, TranscriptResult } from '@/providers/types'
 
 const PREFIX = 'bbt:'
@@ -30,6 +31,8 @@ export const store = {
   setPrefs: (p: Prefs) => write('prefs', p),
   getUsage: () => read<UsageEntry[]>('usage', []),
   addUsage: (e: UsageEntry) => write('usage', [...read<UsageEntry[]>('usage', []), e].slice(-500)),
+  getEditPrefs: () => ({ ...defaultEditPrefs, ...read<Partial<EditPrefs>>('edit', {}) }),
+  setEditPrefs: (p: EditPrefs) => write('edit', p),
   getHistory: () => read<HistoryEntry[]>('history', []),
   addHistory: (e: HistoryEntry) => write('history', [e, ...read<HistoryEntry[]>('history', [])].slice(0, 30)),
   setHistory: (h: HistoryEntry[]) => write('history', h),

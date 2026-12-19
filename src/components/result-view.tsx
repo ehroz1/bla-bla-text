@@ -1,4 +1,5 @@
-import { Check, Copy, Download } from 'lucide-react'
+import { Check, Copy, Download, Undo2 } from 'lucide-react'
+import { AiEditPanel } from '@/components/ai-edit'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/input'
@@ -16,6 +17,7 @@ export function ResultView({ result, baseName, onEdit }: { result: TranscriptRes
   const [view, setView] = useState<View>('text')
   const [copied, setCopied] = useState(false)
   const [text, setText] = useState(result.text)
+  const [undo, setUndo] = useState<string | null>(null)
 
   const speakers = new Set(segs.map((s) => s.speaker).filter(Boolean))
   const shown = view === 'text' ? text : view === 'segments' ? toTimestampedText(segs) : JSON.stringify(result.raw ?? result, null, 2)
@@ -76,6 +78,34 @@ export function ResultView({ result, baseName, onEdit }: { result: TranscriptRes
           {shown}
         </pre>
       )}
+
+      {undo != null && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          {tx(t('Текст заменён результатом AI-правки.', 'The text was replaced with the AI edit.'))}
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setText(undo)
+              onEdit?.(undo)
+              setUndo(null)
+            }}
+          >
+            <Undo2 /> {tx(t('Вернуть как было', 'Undo'))}
+          </Button>
+        </div>
+      )}
+
+      <AiEditPanel
+        text={text}
+        baseName={baseName}
+        onApply={(next) => {
+          setUndo(text)
+          setText(next)
+          onEdit?.(next)
+          setView('text')
+        }}
+      />
 
       {result.rateLimit && (
         <details className="rounded-md border p-2 text-xs">

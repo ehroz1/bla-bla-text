@@ -49,6 +49,7 @@ BLA-БЛА puts 11 services behind one page:
 - **Provider settings**: language, model, speaker diarization, custom vocabulary or prompt (depending on what each API supports).
 - **Usage and limits**: a "check key & balance" button calls the provider where its API allows it (see table). A local counter tracks minutes transcribed today and this month.
 - **Results**: edit the text in place, copy it, or download TXT, Markdown, SRT, VTT or JSON. The last 30 transcripts stay in local history.
+- **AI text editing via [OpenRouter](https://openrouter.ai)** (optional): fix punctuation and recognition errors, remove filler words, split into paragraphs, summarize, translate or run your own instruction. Free models come first (`openrouter/free` by default, "free only" switch on); if a free model is rate-limited, another free one is tried. Long text is sent in parts; timestamps are not changed.
 - **CORS proxy option** for providers that block direct browser calls: a tiny Cloudflare Worker you deploy yourself.
 - **English and Russian interface**, light and dark theme, mobile layout, shadcn/ui-style design.
 
