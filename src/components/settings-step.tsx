@@ -43,7 +43,7 @@ export function SettingsStep({
             )
           case 'toggle':
             return (
-              <div key={s.id} className="flex items-start justify-between gap-3 self-start rounded-lg border p-3">
+              <div key={s.id} className="flex items-center justify-between gap-3 self-start rounded-2xl bg-foreground/[0.035] p-3.5">
                 <div className="grid gap-1">
                   <Label htmlFor={id}>{tx(s.label)}</Label>
                   {hint}

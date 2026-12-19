@@ -1,4 +1,4 @@
-import { pickRateHeaders, requestJson } from './http'
+import { ApiError, pickRateHeaders, requestJson } from './http'
 import { segmentsToText } from './segments'
 import type { Provider, ProviderContext, Segment, TranscriptResult } from './types'
 import { t, tf, tx } from '@/lib/i18n'
@@ -78,24 +78,23 @@ interface GenerateResponse {
   usageMetadata?: Record<string, number>
 }
 
+/** Tried in turn when the chosen model is overloaded. */
+const FALLBACKS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest']
+
 async function transcribe(file: Blob, _name: string, ctx: ProviderContext): Promise<TranscriptResult> {
-  const model = String(ctx.settings.model || 'gemini-flash-latest')
+  const chosen = String(ctx.settings.model || 'gemini-flash-latest')
   ctx.onStatus(tx(t('Кодирую аудио…', 'Encoding audio…')))
   const data = await blobToBase64(file)
-  const generationConfig: Record<string, unknown> = {
-    temperature: 0,
-    responseMimeType: 'application/json',
-    responseSchema: SCHEMA,
-    maxOutputTokens: 65536,
-  }
-  // Для расшифровки «размышления» не нужны: быстрее и не тратят лимит токенов.
-  if (/^gemini-2\.5-flash/.test(model)) generationConfig.thinkingConfig = { thinkingBudget: 0 }
-
-  ctx.onStatus(tf(t('Распознаю ({model})…', 'Transcribing ({model})…'), { model }))
-  const { data: out, res } = await requestJson<GenerateResponse>(ctx, `${BASE}/models/${model}:generateContent`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': ctx.apiKey },
-    body: JSON.stringify({
+  const body = (model: string) => {
+    const generationConfig: Record<string, unknown> = {
+      temperature: 0,
+      responseMimeType: 'application/json',
+      responseSchema: SCHEMA,
+      maxOutputTokens: 65536,
+    }
+    // Для расшифровки «размышления» не нужны: быстрее и не тратят лимит токенов.
+    if (/^gemini-2\.5-flash/.test(model)) generationConfig.thinkingConfig = { thinkingBudget: 0 }
+    return JSON.stringify({
       contents: [
         {
           role: 'user',
@@ -103,8 +102,27 @@ async function transcribe(file: Blob, _name: string, ctx: ProviderContext): Prom
         },
       ],
       generationConfig,
-    }),
-  })
+    })
+  }
+
+  // If the chosen model stays overloaded after the retries, fall back to a sibling model.
+  const models = [chosen, ...FALLBACKS.filter((m) => m !== chosen)]
+  let out!: GenerateResponse
+  let res!: Response
+  for (const [i, model] of models.entries()) {
+    ctx.onStatus(tf(t('Распознаю ({model})…', 'Transcribing ({model})…'), { model }))
+    try {
+      ;({ data: out, res } = await requestJson<GenerateResponse>(ctx, `${BASE}/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': ctx.apiKey },
+        body: body(model),
+      }))
+      break
+    } catch (e) {
+      const busy = e instanceof ApiError && [502, 503, 504].includes(e.status)
+      if (!busy || i === models.length - 1) throw e
+    }
+  }
 
   if (out.promptFeedback?.blockReason) throw new Error(tf(t('Gemini отказался обрабатывать файл: {r}', 'Gemini refused to process the file: {r}'), { r: out.promptFeedback.blockReason }))
   const cand = out.candidates?.[0]

@@ -15,7 +15,7 @@ function Dots({ level }: { level: Level }) {
       {[1, 2, 3].map((i) => (
         <span
           key={i}
-          className={cn('size-1.5 rounded-full', i <= level ? (level === 1 ? 'bg-warning' : 'bg-foreground') : 'bg-muted-foreground/25')}
+          className={cn('h-1.5 w-2.5 rounded-full', i <= level ? (level === 1 ? 'bg-warning' : level === 2 ? 'bg-brand/70' : 'bg-brand') : 'bg-foreground/12')}
         />
       ))}
     </span>
@@ -30,10 +30,10 @@ export function LangMeter({ provider, className }: { provider: Provider; classNa
     ['KZ', provider.langs.kk],
   ]
   return (
-    <div className={cn('flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground', className)}>
+    <div className={cn('flex flex-wrap gap-x-3.5 gap-y-1 text-[11px] text-muted-foreground', className)}>
       {rows.map(([name, level]) => (
         <span key={name} className="inline-flex items-center gap-1.5" title={`${name}: ${tx(LABEL[level])}`}>
-          <span className="font-medium">{name}</span>
+          <span className="font-semibold tracking-wide">{name}</span>
           <Dots level={level} />
         </span>
       ))}

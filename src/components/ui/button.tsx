@@ -1,52 +1,93 @@
 import { cva, type VariantProps } from 'class-variance-authority'
 import * as React from 'react'
+import { GlassButton, type GlassButtonSize } from '@/components/liquid-glass'
 import { cn } from '@/lib/utils'
 
-const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+/*
+ * One button API for the whole app. Solid actions (default, outline, secondary, destructive) are
+ * liquid glass buttons (bilalgursen/liquid-glass, `GlassButton`, tinted material); ghost and link
+ * stay quiet plain buttons for tiny inline actions.
+ */
+
+type Variant = 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost' | 'link'
+type Size = 'default' | 'sm' | 'lg' | 'icon' | 'icon-sm'
+
+const plainVariants = cva(
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium transition-all outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground shadow-xs hover:bg-primary/90',
-        destructive: 'bg-destructive text-white shadow-xs hover:bg-destructive/90',
-        outline:
-          'border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50',
-        secondary: 'bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80',
-        ghost: 'hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50',
+        default: '',
+        destructive: '',
+        outline: '',
+        secondary: '',
+        ghost: 'text-foreground/80 hover:bg-foreground/[0.06] hover:text-foreground',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {
-        default: 'h-9 px-4 py-2 has-[>svg]:px-3',
-        sm: 'h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5',
-        lg: 'h-10 rounded-md px-6 has-[>svg]:px-4',
-        icon: 'size-9',
+        default: 'h-10 px-4',
+        sm: 'h-8 gap-1.5 px-3',
+        lg: 'h-12 px-6 text-[15px]',
+        icon: 'size-10',
         'icon-sm': 'size-8',
       },
     },
-    defaultVariants: { variant: 'default', size: 'default' },
+    defaultVariants: { variant: 'ghost', size: 'default' },
   },
 )
 
-export interface ButtonProps
-  extends React.ComponentProps<'button'>,
-    VariantProps<typeof buttonVariants> {}
+const TINT: Record<Exclude<Variant, 'ghost' | 'link'>, string> = {
+  default: 'bg-brand text-white',
+  destructive: 'bg-[#ff3b30] text-white',
+  outline: 'bg-[#e9e9ee] text-[#007aff] dark:bg-[#2c2c2e] dark:text-[#0a84ff]',
+  secondary: 'bg-[#e9e9ee] text-black dark:bg-[#2c2c2e] dark:text-white',
+}
 
-export function Button({ className, variant, size, type = 'button', ...props }: ButtonProps) {
-  return <button type={type} className={cn(buttonVariants({ variant, size, className }))} {...props} />
+const GLASS_SIZE: Record<Size, GlassButtonSize> = { default: 'md', sm: 'sm', lg: 'lg', icon: 'md', 'icon-sm': 'sm' }
+const ICON_ONLY: Partial<Record<Size, string>> = { icon: 'w-10 !px-0', 'icon-sm': 'w-8 !px-0' }
+
+export interface ButtonProps extends Omit<React.ComponentProps<'button'>, 'ref'>, VariantProps<typeof plainVariants> {}
+
+function isGlass(variant: Variant | null | undefined): variant is keyof typeof TINT {
+  return variant !== 'ghost' && variant !== 'link'
+}
+
+export function Button({ className, variant = 'default', size = 'default', type = 'button', ...props }: ButtonProps) {
+  if (isGlass(variant)) {
+    const s = size ?? 'default'
+    return (
+      <GlassButton
+        material="tinted"
+        size={GLASS_SIZE[s]}
+        type={type as 'button'}
+        className={cn(TINT[variant], ICON_ONLY[s], className)}
+        {...(props as Record<string, unknown>)}
+      />
+    )
+  }
+  return <button type={type} className={cn(plainVariants({ variant, size, className }))} {...props} />
 }
 
 export function ButtonLink({
   className,
-  variant,
-  size,
+  variant = 'default',
+  size = 'default',
+  children,
   ...props
-}: React.ComponentProps<'a'> & VariantProps<typeof buttonVariants>) {
+}: React.ComponentProps<'a'> & VariantProps<typeof plainVariants>) {
+  if (isGlass(variant)) {
+    const s = size ?? 'default'
+    return (
+      <GlassButton material="tinted" size={GLASS_SIZE[s]} asChild className={cn(TINT[variant], ICON_ONLY[s], className)}>
+        <a target="_blank" rel="noreferrer noopener" {...props}>
+          {children}
+        </a>
+      </GlassButton>
+    )
+  }
   return (
-    <a
-      target="_blank"
-      rel="noreferrer noopener"
-      className={cn(buttonVariants({ variant, size, className }))}
-      {...props}
-    />
+    <a target="_blank" rel="noreferrer noopener" className={cn(plainVariants({ variant, size, className }))} {...props}>
+      {children}
+    </a>
   )
 }

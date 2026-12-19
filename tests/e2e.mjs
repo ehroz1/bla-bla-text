@@ -27,7 +27,8 @@ const cases = Object.entries(mocks).filter(([key]) => !only.length || only.inclu
 
 for (const [key, mock] of cases) {
   // 'gemini@en' — тот же сервис, но интерфейс на английском
-  const [id, lang = 'ru'] = key.split('@')
+  const [id, variant] = key.split('@')
+  const lang = variant === 'en' ? 'en' : 'ru'
   for (const file of mock.files ?? ['short.wav']) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     const calls = []
@@ -46,7 +47,7 @@ for (const [key, mock] of cases) {
     await page.goto(url)
     await page.setInputFiles('input[type=file]', join(fixtures, file))
     await page.getByText(/^\d+:\d\d$/).first().waitFor({ timeout: 20000 })
-    await page.getByRole('button', { name: /Распознать через|Transcribe with/ }).click()
+    await page.getByRole('button', { name: /Получить текст|Get the text/ }).first().click()
     const ok = await Promise.race([
       page.getByText(/^(Результат|Result)$/).waitFor({ timeout: 600000 }).then(() => true),
       page.getByText(/^(Не получилось|Something went wrong)$/).waitFor({ timeout: 600000 }).then(() => false),
@@ -106,7 +107,7 @@ if (!only.length || only.includes('openrouter')) {
   await page.goto(url)
   await page.setInputFiles('input[type=file]', join(fixtures, 'short.wav'))
   await page.getByText(/^\d+:\d\d$/).first().waitFor({ timeout: 20000 })
-  await page.getByRole('button', { name: /Распознать через/ }).click()
+  await page.getByRole('button', { name: /Получить текст/ }).first().click()
   await page.getByText(/^Результат$/).waitFor({ timeout: 60000 })
   await page.getByText('AI-правка текста').click()
   const options = await page.locator('#openrouter-model option').allInnerTexts()

@@ -262,3 +262,40 @@ mocks['elevenlabs@en'] = {
   expect: ({ text }) =>
     (text.includes('Speaker 1: Привет, team.') && text.includes('Speaker 2: Как дела?')) || 'bad: ' + JSON.stringify(text),
 }
+
+// Gemini перегружен (503): сайт сам повторяет запрос и в итоге отдаёт текст.
+mocks['gemini@busy'] = {
+  ...mocks.gemini,
+  files: ['short.wav'],
+  respond: (req, n) =>
+    n < 2
+      ? json({ error: { message: 'This model is currently experiencing high demand.' } }, 503)
+      : mocks.gemini.respond(req, n),
+  expect: ({ text, calls }) => (calls.length === 2 && text.includes('deadline')) || `ожидали 2 запроса и текст, получили ${calls.length}`,
+}
+
+// Выбранная модель остаётся перегруженной после всех повторов: сайт переходит на запасную модель.
+mocks['gemini@fallback'] = {
+  ...mocks.gemini,
+  files: ['short.wav'],
+  respond: (req, n) =>
+    req.url().includes('/models/gemini-flash-latest:')
+      ? json({ error: { message: 'high demand' } }, 503)
+      : mocks.gemini.respond(req, n),
+  expect: ({ text, calls }) =>
+    (text.includes('deadline') && calls.at(-1).url.includes('gemini-2.5-flash:')) || 'ответа от запасной модели нет',
+}
+
+// Лимит в час исчерпан: сервис говорит «попробуйте через 2 с», сайт ждёт и повторяет сам.
+mocks['groq@limit'] = {
+  ...mocks.groq,
+  files: ['short.wav'],
+  respond: (req, n) =>
+    n < 2
+      ? json(
+          { error: { message: 'Rate limit reached for model `whisper-large-v3` on seconds of audio per hour (ASPH): Limit 1800, Used 1500, Requested 600. Please try again in 2s. Need more tokens?' } },
+          429,
+        )
+      : mocks.groq.respond(req, n),
+  expect: ({ text, calls }) => (calls.length === 2 && text.includes('test')) || `ожидали 2 запроса и текст, получили ${calls.length}`,
+}

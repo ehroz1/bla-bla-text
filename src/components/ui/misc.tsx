@@ -1,18 +1,21 @@
 import { cva, type VariantProps } from 'class-variance-authority'
 import * as React from 'react'
+import { GlassTabs } from '@/components/liquid-glass'
+import { Switch as GlassSwitch } from '@/components/liquid-glass/controls/Switch'
 import { cn } from '@/lib/utils'
 
 const badgeVariants = cva(
-  'inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap [&>svg]:pointer-events-none [&>svg]:size-3',
+  'inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap [&>svg]:pointer-events-none [&>svg]:size-3',
   {
     variants: {
       variant: {
-        default: 'border-transparent bg-primary text-primary-foreground',
-        secondary: 'border-transparent bg-secondary text-secondary-foreground',
-        destructive: 'border-transparent bg-destructive/10 text-destructive',
-        success: 'border-transparent bg-success/15 text-success',
-        warning: 'border-transparent bg-warning/15 text-warning',
-        outline: 'text-foreground',
+        default: 'bg-brand text-white',
+        secondary: 'bg-foreground/[0.06] text-foreground/80',
+        destructive: 'bg-destructive/10 text-destructive',
+        success: 'bg-success/12 text-success',
+        warning: 'bg-warning/14 text-warning',
+        outline: 'border border-foreground/12 text-foreground/75',
+        brand: 'bg-brand/12 text-brand',
       },
     },
     defaultVariants: { variant: 'default' },
@@ -27,50 +30,28 @@ export function Badge({
   return <span className={cn(badgeVariants({ variant }), className)} {...props} />
 }
 
+/** On/off: the liquid glass switch (its knob turns into a lens while it travels). */
 export function Switch({
   checked,
   onCheckedChange,
-  className,
-  id,
   disabled,
+  size = 'md',
 }: {
   checked: boolean
   onCheckedChange: (v: boolean) => void
   className?: string
   id?: string
   disabled?: boolean
+  size?: 'sm' | 'md' | 'lg'
 }) {
-  return (
-    <button
-      id={id}
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      disabled={disabled}
-      onClick={() => onCheckedChange(!checked)}
-      className={cn(
-        'peer inline-flex h-[1.15rem] w-8 shrink-0 items-center rounded-full border border-transparent shadow-xs transition-all outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50',
-        checked ? 'bg-primary' : 'bg-input dark:bg-input/80',
-        className,
-      )}
-    >
-      <span
-        className={cn(
-          'pointer-events-none block size-4 rounded-full ring-0 transition-transform',
-          checked
-            ? 'translate-x-[calc(100%-2px)] bg-background dark:bg-primary-foreground'
-            : 'translate-x-0 bg-background dark:bg-foreground',
-        )}
-      />
-    </button>
-  )
+  return <GlassSwitch label="" size={size} color="#34c759" checked={checked} disabled={disabled} onChange={onCheckedChange} />
 }
 
 export function Progress({ value, className }: { value: number; className?: string }) {
   return (
-    <div className={cn('relative h-2 w-full overflow-hidden rounded-full bg-primary/20', className)}>
+    <div className={cn('relative h-2 w-full overflow-hidden rounded-full bg-foreground/[0.07]', className)}>
       <div
-        className="h-full w-full flex-1 bg-primary transition-all"
+        className="h-full w-full flex-1 rounded-full bg-brand transition-all duration-500"
         style={{ transform: `translateX(-${100 - Math.max(0, Math.min(100, value))}%)` }}
       />
     </div>
@@ -82,13 +63,13 @@ export function Separator({ className }: { className?: string }) {
 }
 
 const alertVariants = cva(
-  'relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-lg border px-4 py-3 text-sm has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3 [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current',
+  'relative grid w-full grid-cols-[0_1fr] items-start gap-y-0.5 rounded-2xl border px-4 py-3 text-sm has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr] has-[>svg]:gap-x-3 [&>svg]:size-4 [&>svg]:translate-y-0.5 [&>svg]:text-current',
   {
     variants: {
       variant: {
         default: 'bg-card text-card-foreground',
-        destructive: 'bg-card text-destructive [&>div]:text-destructive/90',
-        warning: 'bg-card text-warning [&>div]:text-foreground/80',
+        destructive: 'border-destructive/25 bg-destructive/[0.06] text-destructive [&>div]:text-destructive/90',
+        warning: 'border-warning/30 bg-warning/[0.07] text-warning [&>div]:text-foreground/80',
       },
     },
     defaultVariants: { variant: 'default' },
@@ -116,41 +97,23 @@ export function AlertDescription({ className, ...props }: React.ComponentProps<'
   )
 }
 
+/** Segmented control: liquid glass tabs, the selection travels as a lens. */
 export function Tabs<T extends string>({
   value,
   onValueChange,
   items,
   className,
+  size = 'md',
+  label = 'Tabs',
 }: {
   value: T
   onValueChange: (v: T) => void
   items: { value: T; label: React.ReactNode }[]
   className?: string
+  size?: 'sm' | 'md' | 'lg'
+  label?: string
 }) {
-  return (
-    <div
-      role="tablist"
-      className={cn('inline-flex h-9 w-fit items-center justify-center rounded-lg bg-muted p-[3px] text-muted-foreground', className)}
-    >
-      {items.map((it) => (
-        <button
-          key={it.value}
-          type="button"
-          role="tab"
-          aria-selected={value === it.value}
-          onClick={() => onValueChange(it.value)}
-          className={cn(
-            "inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2.5 py-1 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none [&_svg:not([class*='size-'])]:size-4",
-            value === it.value
-              ? 'bg-background text-foreground shadow-sm dark:border-input dark:bg-input/30'
-              : 'text-foreground/60 hover:text-foreground dark:text-muted-foreground',
-          )}
-        >
-          {it.label}
-        </button>
-      ))}
-    </div>
-  )
+  return <GlassTabs aria-label={label} size={size} value={value} onValueChange={onValueChange} options={items} className={className} />
 }
 
 export function Kbd({ className, ...props }: React.ComponentProps<'kbd'>) {
