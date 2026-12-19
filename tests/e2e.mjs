@@ -96,7 +96,18 @@ if (!only.length || only.includes('openrouter')) {
       status: 200,
       headers: cors,
       contentType: 'application/json',
-      body: JSON.stringify({ model: body.model, choices: [{ message: { content: 'Привет! Это тестовая транскрипция.' } }] }),
+      body: JSON.stringify({
+        model: body.model,
+        choices: [
+          {
+            message: {
+              content: body.messages[0].content.includes('speech-recognition')
+                ? '{"issues":[{"original":"test","suggestion":"тестовая","reason":"английское слово"}]}'
+                : 'Привет! Это тестовая транскрипция.',
+            },
+          },
+        ],
+      }),
     })
   })
   await page.addInitScript(() => {
@@ -109,19 +120,33 @@ if (!only.length || only.includes('openrouter')) {
   await page.getByText(/^\d+:\d\d$/).first().waitFor({ timeout: 20000 })
   await page.getByRole('button', { name: /Получить текст/ }).first().click()
   await page.getByText(/^Результат$/).waitFor({ timeout: 60000 })
-  await page.getByText('AI-правка текста').click()
-  const options = await page.locator('#openrouter-model option').allInnerTexts()
-  await page.getByRole('button', { name: 'Править текст' }).click()
+  const transcript = page.locator('textarea[aria-label="Текст транскрибации"]')
+  // 1) «Править» → «Найти ошибки»: первая модель отвечает 429, вторая находит ошибку.
+  await page.getByRole('button', { name: /^Править/ }).click()
+  await page.getByRole('menuitem', { name: /Найти ошибки/ }).click()
+  const mark = page.locator('[data-fix-mark]')
+  await mark.first().waitFor({ timeout: 20000 })
+  const marked = await mark.first().innerText()
+  await page.getByRole('button', { name: 'Готово' }).click()
+  // 2) «Править» → «Исправить ошибки и пунктуацию»: результат рядом, применяется кнопкой.
+  await page.getByRole('button', { name: /^Править/ }).click()
+  await page.getByRole('menuitem', { name: /Исправить ошибки и пунктуацию/ }).click()
   const out = page.locator('textarea[aria-label="Текст после AI-правки"]')
   await out.waitFor({ timeout: 20000 })
   const edited = await out.inputValue()
-  await page.getByRole('button', { name: 'Заменить текст транскрипта' }).click()
-  const replaced = await page.locator('textarea[aria-label="Текст транскрибации"]').inputValue()
+  await page.getByRole('button', { name: 'Заменить текст' }).click()
+  const replaced = await transcript.inputValue()
+  // 3) Настройки AI: в списке только бесплатные текстовые модели.
+  await page.getByRole('button', { name: /^Править/ }).click()
+  await page.getByRole('menuitem', { name: /Настройки AI/ }).click()
+  await page.locator('#openrouter-model option').nth(1).waitFor({ state: 'attached', timeout: 10000 })
+  const options = await page.locator('#openrouter-model option').allInnerTexts()
   const problems = [
     options.length !== 2 && `free-only list: ${JSON.stringify(options)}`,
     chat[0]?.model !== 'openrouter/free' && `first model ${chat[0]?.model}`,
     chat[1]?.model !== 'vendor/good:free' && `fallback model ${chat[1]?.model}`,
     chat[0]?.auth !== 'Bearer sk-or-test' && 'no bearer',
+    marked !== 'test' && `marked=${marked}`,
     edited !== 'Привет! Это тестовая транскрипция.' && `edited=${edited}`,
     replaced !== edited && 'not applied',
     errors.length && `page errors: ${errors}`,

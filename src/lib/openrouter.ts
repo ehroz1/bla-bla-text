@@ -50,6 +50,28 @@ export async function listModels(signal?: AbortSignal): Promise<LlmModel[]> {
     })
 }
 
+// Список моделей общий для всей страницы и живёт до перезагрузки.
+let modelsCache: Promise<LlmModel[]> | null = null
+let modelsLoaded: LlmModel[] = []
+export function loadModels(force = false): Promise<LlmModel[]> {
+  if (!modelsCache || force)
+    modelsCache = listModels().then(
+      (list) => (modelsLoaded = list),
+      (e) => {
+        modelsCache = null
+        throw e
+      },
+    )
+  return modelsCache
+}
+
+/** Порядок попыток: выбранная модель, затем (для бесплатной) роутер бесплатных и ещё несколько бесплатных. */
+export function modelChain(model: string): string[] {
+  const chosen = modelsLoaded.find((m) => m.id === model)
+  if (chosen && !chosen.free) return [model]
+  return [...new Set([model, FREE_ROUTER, ...modelsLoaded.filter((m) => m.free).slice(0, 4).map((m) => m.id)])]
+}
+
 /** Проверка ключа: лимиты и остаток кредитов. */
 export async function checkKey(key: string, signal?: AbortSignal) {
   const { data } = await requestJson<{ data: { label?: string; limit?: number | null; limit_remaining?: number | null; usage?: number; is_free_tier?: boolean } }>(
