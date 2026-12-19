@@ -36,6 +36,8 @@ export const groq: Provider = {
   ],
   keyPlaceholder: 'gsk_…',
   maxBytes: 25 * 1024 ** 2,
+  // Free accounts may be capped at 30 min of audio per hour: a longer piece is refused outright, so send 25-minute parts.
+  maxChunkSeconds: 25 * 60,
   cors: 'yes',
   tags: ['ru-en', 'kk', 'free', 'fast', 'timestamps'],
   settings: [

@@ -285,3 +285,17 @@ mocks['gemini@fallback'] = {
   expect: ({ text, calls }) =>
     (text.includes('deadline') && calls.at(-1).url.includes('gemini-2.5-flash:')) || 'ответа от запасной модели нет',
 }
+
+// Лимит в час исчерпан: сервис говорит «попробуйте через 2 с», сайт ждёт и повторяет сам.
+mocks['groq@limit'] = {
+  ...mocks.groq,
+  files: ['short.wav'],
+  respond: (req, n) =>
+    n < 2
+      ? json(
+          { error: { message: 'Rate limit reached for model `whisper-large-v3` on seconds of audio per hour (ASPH): Limit 1800, Used 1500, Requested 600. Please try again in 2s. Need more tokens?' } },
+          429,
+        )
+      : mocks.groq.respond(req, n),
+  expect: ({ text, calls }) => (calls.length === 2 && text.includes('test')) || `ожидали 2 запроса и текст, получили ${calls.length}`,
+}

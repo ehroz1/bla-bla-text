@@ -5,12 +5,26 @@ import { t, tf, tx } from '@/lib/i18n'
 export class ApiError extends Error {
   status: number
   body: unknown
-  constructor(message: string, status: number, body?: unknown) {
+  /** How long the service asked us to wait before the next try, if it said. */
+  retryAfterMs?: number
+  constructor(message: string, status: number, body?: unknown, retryAfterMs?: number) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.body = body
+    this.retryAfterMs = retryAfterMs
   }
+}
+
+/** "Please try again in 1h2m3.5s" / "retry after 20 seconds" → milliseconds. */
+function parseWait(message: string | undefined, header: string | null): number | undefined {
+  const h = header ? Number(header) : NaN
+  if (Number.isFinite(h) && h >= 0) return h * 1000
+  const m = message?.match(/try again in ((?:\d+(?:\.\d+)?(?:ms|h|m|s)\s*)+)/i)
+  if (!m) return undefined
+  let ms = 0
+  for (const [, n, unit] of m[1].matchAll(/(\d+(?:\.\d+)?)(ms|h|m|s)/g)) ms += Number(n) * { ms: 1, s: 1000, m: 60_000, h: 3_600_000 }[unit as 'ms' | 's' | 'm' | 'h']
+  return ms
 }
 
 const RATE_HEADER = /ratelimit|rate-limit|quota|remaining|credits|character-cost|request-id/i
@@ -54,7 +68,7 @@ function humanize(status: number, msg?: string): string {
     case 404:
       return tx(t('Не найдено (404) — модель или адрес API изменились', 'Not found (404) — the model or API address has changed')) + base
     case 413:
-      return tx(t('Файл слишком большой для этого сервиса (413)', 'The file is too large for this service (413)')) + base
+      return tx(t('Запись (или её часть) не проходит по лимитам сервиса (413) — выберите другой сервис', 'The recording (or a part of it) is over the service limits (413) — pick another service')) + base
     case 415:
       return tx(t('Формат файла не поддерживается (415)', 'Unsupported file format (415)')) + base
     case 429:
@@ -75,17 +89,41 @@ export async function request(
   init: RequestInit = {},
 ): Promise<Response> {
   // A busy service (502/503/504) usually recovers within seconds, so wait and ask again before giving up.
+  // A rate limit (429) that says when to come back is waited out, if that is not too long.
   for (let attempt = 0; ; attempt++) {
     try {
       return await requestOnce(ctx, url, init)
     } catch (e) {
+      if (!(e instanceof ApiError)) throw e
+      if (e.status === 429 && e.retryAfterMs != null && e.retryAfterMs <= MAX_LIMIT_WAIT && attempt < 20) {
+        await waitWithCountdown(ctx, e.retryAfterMs + 1500)
+        continue
+      }
       const wait = RETRY_WAIT[attempt]
-      if (!(e instanceof ApiError) || !RETRYABLE.has(e.status) || wait === undefined) throw e
+      if (!RETRYABLE.has(e.status) || wait === undefined) throw e
       ctx.onStatus?.(
         tf(t('Сервис перегружен, пробую ещё раз через {s} с…', 'The service is busy, trying again in {s} s…'), { s: Math.round(wait / 1000) }),
       )
       await sleep(wait, ctx.signal)
     }
+  }
+}
+
+/** Longest rate-limit pause we sit out (an hourly quota); a daily one is reported as an error instead. */
+const MAX_LIMIT_WAIT = 75 * 60_000
+
+async function waitWithCountdown(ctx: Pick<ProviderContext, 'signal'> & Partial<Pick<ProviderContext, 'onStatus'>>, ms: number) {
+  const until = Date.now() + ms
+  for (let left = ms; left > 0; left = until - Date.now()) {
+    const total = Math.ceil(left / 1000)
+    const clock = total >= 3600 ? `${Math.floor(total / 3600)} ч ${Math.floor((total % 3600) / 60)} мин` : total >= 60 ? `${Math.floor(total / 60)} мин ${total % 60} с` : `${total} с`
+    const clockEn = clock.replace('ч', 'h').replace('мин', 'min').replace('с', 's')
+    ctx.onStatus?.(
+      tf(t('Лимит сервиса исчерпан. Продолжу сам через {clock} — не закрывайте вкладку…', 'The service limit is used up. Continuing by itself in {clock} — keep this tab open…'), {
+        clock: tx(t(clock, clockEn)),
+      }),
+    )
+    await sleep(Math.min(left, 1000), ctx.signal)
   }
 }
 
@@ -119,7 +157,8 @@ async function requestOnce(
     } catch {
       /* not json */
     }
-    throw new ApiError(humanize(res.status, extractMessage(body)), res.status, body)
+    const msg = extractMessage(body)
+    throw new ApiError(humanize(res.status, msg), res.status, body, parseWait(msg, res.headers.get('retry-after')))
   }
   return res
 }
