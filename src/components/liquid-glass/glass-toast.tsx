@@ -763,7 +763,7 @@ function TypeIcon() {
       </svg>
       <svg {...stroke} className={`${show} group-data-[type=error]/toast:block`}>
         <circle cx="12" cy="12" r="9" opacity="0.35" />
-        <path d="M9 9l6 6M15 9l-6 6" />
+        <path d="M12 7.75v5M12 16.25v.01" />
       </svg>
       <svg {...stroke} data-glass-spin="" className={`${show} group-data-[type=loading]/toast:block`}>
         <circle cx="12" cy="12" r="9" opacity="0.2" />
