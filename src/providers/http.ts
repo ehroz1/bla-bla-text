@@ -59,6 +59,10 @@ function humanize(status: number, msg?: string): string {
       return tx(t('Формат файла не поддерживается (415)', 'Unsupported file format (415)')) + base
     case 429:
       return tx(t('Превышен лимит запросов (429) — подождите или смените сервис', 'Rate limit exceeded (429) — wait or switch to another service')) + base
+    case 502:
+    case 503:
+    case 504:
+      return tf(t('Сервис сейчас перегружен ({status}) — попробуйте через минуту или выберите другой сервис', 'The service is overloaded right now ({status}) — try again in a minute or pick another service'), { status }) + base
     default:
       return (status >= 500 ? tf(t('Ошибка на стороне сервиса ({status})', 'Service-side error ({status})'), { status }) : tf(t('Ошибка {status}', 'Error {status}'), { status })) + base
   }
@@ -66,9 +70,32 @@ function humanize(status: number, msg?: string): string {
 
 /** fetch + разбор ошибок + понятные сообщения на языке интерфейса. */
 export async function request(
-  ctx: Pick<ProviderContext, 'fetch' | 'signal'>,
+  ctx: Pick<ProviderContext, 'fetch' | 'signal'> & Partial<Pick<ProviderContext, 'onStatus'>>,
   url: string,
   init: RequestInit = {},
+): Promise<Response> {
+  // A busy service (502/503/504) usually recovers within seconds, so wait and ask again before giving up.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await requestOnce(ctx, url, init)
+    } catch (e) {
+      const wait = RETRY_WAIT[attempt]
+      if (!(e instanceof ApiError) || !RETRYABLE.has(e.status) || wait === undefined) throw e
+      ctx.onStatus?.(
+        tf(t('Сервис перегружен, пробую ещё раз через {s} с…', 'The service is busy, trying again in {s} s…'), { s: Math.round(wait / 1000) }),
+      )
+      await sleep(wait, ctx.signal)
+    }
+  }
+}
+
+const RETRYABLE = new Set([502, 503, 504])
+const RETRY_WAIT = [3000, 8000, 15000]
+
+async function requestOnce(
+  ctx: Pick<ProviderContext, 'fetch' | 'signal'>,
+  url: string,
+  init: RequestInit,
 ): Promise<Response> {
   let res: Response
   try {

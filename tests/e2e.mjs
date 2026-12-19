@@ -27,7 +27,8 @@ const cases = Object.entries(mocks).filter(([key]) => !only.length || only.inclu
 
 for (const [key, mock] of cases) {
   // 'gemini@en' — тот же сервис, но интерфейс на английском
-  const [id, lang = 'ru'] = key.split('@')
+  const [id, variant] = key.split('@')
+  const lang = variant === 'en' ? 'en' : 'ru'
   for (const file of mock.files ?? ['short.wav']) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
     const calls = []
