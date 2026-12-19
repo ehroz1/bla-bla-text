@@ -1,4 +1,5 @@
-import { Check, ChevronDown, Copy, Download, FileText, Loader2, ScanSearch, X } from 'lucide-react'
+import { Check, ChevronDown, Copy, Download, FileText, Loader2, ScanSearch, Undo2, X } from 'lucide-react'
+import { AiEditPanel } from '@/components/ai-edit'
 import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuTrigger } from '@/components/liquid-glass/glass-dropdown-menu'
 import { toast } from '@/components/liquid-glass/glass-toast'
 import { useEffect, useRef, useState } from 'react'
@@ -29,6 +30,7 @@ export function ResultView({ result, baseName, onEdit }: { result: TranscriptRes
   const [view, setView] = useState<View>('text')
   const [copied, setCopied] = useState(false)
   const [text, setText] = useState(result.text)
+  const [undo, setUndo] = useState<string | null>(null)
 
   const speakers = new Set(segs.map((s) => s.speaker).filter(Boolean))
   const shown = view === 'text' ? text : view === 'segments' ? toTimestampedText(segs) : JSON.stringify(result.raw ?? result, null, 2)
@@ -224,6 +226,33 @@ export function ResultView({ result, baseName, onEdit }: { result: TranscriptRes
         </pre>
       )}
 
+      {undo != null && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          {tx(t('Текст заменён результатом AI-правки.', 'The text was replaced with the AI edit.'))}
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setIssues(null)
+              setTextAndReport(undo)
+              setUndo(null)
+            }}
+          >
+            <Undo2 /> {tx(t('Вернуть как было', 'Undo'))}
+          </Button>
+        </div>
+      )}
+
+      <AiEditPanel
+        text={text}
+        baseName={baseName}
+        onApply={(next) => {
+          setUndo(text)
+          setIssues(null)
+          setTextAndReport(next)
+          setView('text')
+        }}
+      />
     </div>
   )
 }
