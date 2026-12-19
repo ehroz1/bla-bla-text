@@ -1,10 +1,13 @@
-import { Check, ChevronDown, Copy, Download, FileText, Loader2, ScanSearch, Undo2, X } from 'lucide-react'
-import { AiEditPanel } from '@/components/ai-edit'
-import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuTrigger } from '@/components/liquid-glass/glass-dropdown-menu'
+import { Check, ChevronDown, Copy, Download, FileText, Languages, ListTree, Loader2, MessageSquareText, PenLine, ScanSearch, Settings2, Sparkles, Undo2, Wand2, X } from 'lucide-react'
+import { AiSettings } from '@/components/ai-edit'
+import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator, GlassDropdownMenuTrigger } from '@/components/liquid-glass/glass-dropdown-menu'
 import { toast } from '@/components/liquid-glass/glass-toast'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { applyIssue, findIssues, type Issue, proofreader } from '@/lib/proofread'
+import { applyIssue, findIssues, type Issue, proofreader, rewrite } from '@/lib/proofread'
+import { CHUNKABLE, PRESETS } from '@/lib/openrouter'
+import { store } from '@/lib/storage'
+import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/input'
 import { Badge, Tabs } from '@/components/ui/misc'
@@ -23,6 +26,17 @@ const FORMATS: { id: Format; label: L; needsSegments?: boolean }[] = [
   { id: 'srt', label: t('субтитры для видео', 'video subtitles'), needsSegments: true },
   { id: 'vtt', label: t('субтитры для сайта', 'website subtitles'), needsSegments: true },
   ]
+
+const PRESET_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  proofread: Wand2,
+  clean: Sparkles,
+  paragraphs: ListTree,
+  summary: MessageSquareText,
+  'translate-ru': Languages,
+  'translate-en': Languages,
+  custom: PenLine,
+}
+const NO_KEY = t('Нужен ключ OpenRouter (бесплатно), Gemini, Groq, OpenAI или Mistral', 'You need an OpenRouter (free), Gemini, Groq, OpenAI or Mistral key')
 
 /** Состояние правок сбрасывается через `key` у родителя. */
 export function ResultView({ result, baseName, onEdit }: { result: TranscriptResult; baseName: string; onEdit?: (text: string) => void }) {
@@ -73,7 +87,48 @@ export function ResultView({ result, baseName, onEdit }: { result: TranscriptRes
     }
   }, [pop])
   const abortRef = useRef<AbortController | null>(null)
+  // Re-read which service edits after the key changes in the AI settings.
+  const [, setKeysVersion] = useState(0)
   const checker = proofreader()
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [customOpen, setCustomOpen] = useState(false)
+  const [custom, setCustom] = useState(() => store.getEditPrefs().custom)
+  // The result of a rewrite: shown next to the text, applied by a button.
+  const [aiOut, setAiOut] = useState<{ text: string; label: string } | null>(null)
+
+  const progressLabel = (verb: L, done: number, total: number, model?: string) =>
+    tf(verb, { name: checker?.name ?? '' }) + (total > 1 ? ` ${tf(t('{d} из {n}', '{d} of {n}'), { d: Math.min(done + 1, total), n: total })}` : '') + (model ? ` · ${model}` : '') + '…'
+
+  function needKey() {
+    toast.error(tx(NO_KEY), {
+      description: tx(t('Ключ OpenRouter можно добавить здесь, в настройках AI-правки.', 'Add an OpenRouter key here, in the AI editing settings.')),
+    })
+    setSettingsOpen(true)
+  }
+
+  async function runPreset(id: string) {
+    const preset = PRESETS.find((p) => p.id === id)!
+    if (!checker) return needKey()
+    const system = id === 'custom' ? custom.trim() : preset.prompt
+    if (!system) return setCustomOpen(true)
+    if (id === 'custom') store.setEditPrefs({ ...store.getEditPrefs(), custom: system })
+    const ctl = new AbortController()
+    abortRef.current = ctl
+    setIssues(null)
+    setAiOut(null)
+    const verb = t('Правлю через {name}', 'Editing with {name}')
+    setChecking(progressLabel(verb, 0, 1))
+    try {
+      const out = await rewrite(text, system, CHUNKABLE.has(id), ctl.signal, (d, n, m) => setChecking(progressLabel(verb, d, n, m)))
+      setAiOut({ text: out, label: tx(preset.label) })
+      setCustomOpen(false)
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') toast.error(tx(t('Не удалось поправить текст', 'Could not edit the text')), { description: (e as Error).message })
+    } finally {
+      setChecking(null)
+      abortRef.current = null
+    }
+  }
 
   const setTextAndReport = (v: string) => {
     setText(v)
@@ -81,20 +136,14 @@ export function ResultView({ result, baseName, onEdit }: { result: TranscriptRes
   }
 
   async function check() {
-    if (!checker) {
-      toast.error(tx(t('Нужен ключ Gemini, Groq, OpenAI или Mistral', 'You need a Gemini, Groq, OpenAI or Mistral key')), {
-        description: tx(t('Добавьте его в шаге «Ключ» — проверка использует его.', 'Add one in the key step — the check uses it.')),
-      })
-      return
-    }
+    if (!checker) return needKey()
+    setAiOut(null)
     const ctl = new AbortController()
     abortRef.current = ctl
     setView('text')
     setChecking(tf(t('Проверяю через {name}…', 'Checking with {name}…'), { name: checker.name }))
     try {
-      const found = await findIssues(text, ctl.signal, (done, total) =>
-        total > 1 && setChecking(tf(t('Проверяю через {name}: {d} из {n}…', 'Checking with {name}: {d} of {n}…'), { name: checker.name, d: done + 1 > total ? total : done + 1, n: total })),
-      )
+      const found = await findIssues(text, ctl.signal, (done, total, model) => setChecking(progressLabel(t('Проверяю через {name}', 'Checking with {name}'), done, total, model)))
       setIssues(found)
       setFocus(null)
       if (!found.length) toast.success(tx(t('Ошибок не нашлось', 'No mistakes found')))
@@ -147,21 +196,39 @@ export function ResultView({ result, baseName, onEdit }: { result: TranscriptRes
         <div className="flex flex-wrap items-center gap-2">
           {checking ? (
             <Button size="default" variant="outline" onClick={() => abortRef.current?.abort()} title={tx(t('Остановить', 'Stop'))}>
-              <Loader2 className="animate-spin" /> {tx(t('Проверяю…', 'Checking…'))}
+              <Loader2 className="animate-spin" /> {tx(t('Остановить', 'Stop'))}
             </Button>
           ) : (
-            <Button
-              size="default"
-              variant="outline"
-              onClick={check}
-              title={
-                checker
-                  ? tf(t('Найти места, где сервис мог ослышаться (через {name})', 'Find spots the service may have misheard (with {name})'), { name: checker.name })
-                  : tx(t('Нужен ключ Gemini, Groq, OpenAI или Mistral', 'Needs a Gemini, Groq, OpenAI or Mistral key'))
-              }
-            >
-              <ScanSearch /> {tx(t('Найти ошибки', 'Find mistakes'))}
-            </Button>
+            <GlassDropdownMenu>
+              <GlassDropdownMenuTrigger className="h-10 gap-2 px-5 text-sm font-semibold" title={checker ? tf(t('Правка через {name}', 'Editing with {name}'), { name: checker.name }) : tx(NO_KEY)}>
+                <Sparkles className="size-4" /> {tx(t('Править', 'Edit'))}
+                <ChevronDown className="size-4 opacity-60" />
+              </GlassDropdownMenuTrigger>
+              <GlassDropdownMenuContent align="end">
+                <GlassDropdownMenuItem onClick={check}>
+                  <ScanSearch className="size-4" />
+                  <span className="font-semibold">{tx(t('Найти ошибки', 'Find mistakes'))}</span>
+                  <span className="text-xs opacity-60">{tx(t('подсветить', 'highlight'))}</span>
+                </GlassDropdownMenuItem>
+                <GlassDropdownMenuSeparator />
+                {PRESETS.map((p) => {
+                  const Icon = PRESET_ICONS[p.id] ?? Wand2
+                  return (
+                    <GlassDropdownMenuItem key={p.id} onClick={() => (p.id === 'custom' ? setCustomOpen(true) : runPreset(p.id))}>
+                      <Icon className="size-4" />
+                      {tx(p.label)}
+                      {p.id === 'custom' && '…'}
+                    </GlassDropdownMenuItem>
+                  )
+                })}
+                <GlassDropdownMenuSeparator />
+                <GlassDropdownMenuItem onClick={() => setSettingsOpen(true)}>
+                  <Settings2 className="size-4" />
+                  {tx(t('Настройки AI', 'AI settings'))}
+                  <span className="text-xs opacity-60">{checker ? checker.name : tx(t('нет ключа', 'no key'))}</span>
+                </GlassDropdownMenuItem>
+              </GlassDropdownMenuContent>
+            </GlassDropdownMenu>
           )}
           <Button size="default" variant="outline" onClick={copy}>
             {copied ? <Check /> : <Copy />} {copied ? tx(t('Скопировано', 'Copied')) : tx(t('Копировать', 'Copy'))}
@@ -183,6 +250,34 @@ export function ResultView({ result, baseName, onEdit }: { result: TranscriptRes
           </GlassDropdownMenu>
         </div>
       </div>
+
+      {settingsOpen && <AiSettings onClose={() => setSettingsOpen(false)} onChange={() => setKeysVersion((v) => v + 1)} />}
+
+      {customOpen && !checking && (
+        <form
+          className="flex flex-wrap items-center gap-2 rounded-2xl bg-[rgb(120_120_128/0.08)] p-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            runPreset('custom')
+          }}
+        >
+          <PenLine className="size-4 text-muted-foreground" />
+          <Input
+            autoFocus
+            value={custom}
+            onChange={(e) => setCustom(e.target.value)}
+            placeholder={tx(t('Например: оформи как протокол встречи со списком задач', 'For example: format it as meeting minutes with a task list'))}
+            aria-label={tx(t('Своя инструкция для модели', 'Custom instruction for the model'))}
+            className="min-w-48 flex-1"
+          />
+          <Button type="submit" size="sm" disabled={!custom.trim()}>
+            <Wand2 /> {tx(t('Выполнить', 'Run'))}
+          </Button>
+          <Button size="icon-sm" variant="ghost" aria-label={tx(t('Закрыть', 'Close'))} onClick={() => setCustomOpen(false)}>
+            <X />
+          </Button>
+        </form>
+      )}
 
       {checking && (
         <div className="flex items-center gap-2 rounded-2xl bg-brand/[0.07] px-4 py-3 text-sm font-medium">
@@ -226,9 +321,52 @@ export function ResultView({ result, baseName, onEdit }: { result: TranscriptRes
         </pre>
       )}
 
+      {aiOut && (
+        <div className="space-y-2 rounded-2xl border border-brand/25 bg-brand/[0.05] p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              <Sparkles className="size-4 text-brand" /> {aiOut.label}
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              <Button
+                size="sm"
+                onClick={() => {
+                  setUndo(text)
+                  setIssues(null)
+                  setTextAndReport(aiOut.text)
+                  setAiOut(null)
+                  setView('text')
+                }}
+              >
+                <Check /> {tx(t('Заменить текст', 'Replace the text'))}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(aiOut.text)
+                  toast.success(tx(t('Текст скопирован', 'Text copied')))
+                }}
+              >
+                <Copy /> {tx(t('Копировать', 'Copy'))}
+              </Button>
+              <Button size="icon-sm" variant="ghost" aria-label={tx(t('Закрыть', 'Close'))} onClick={() => setAiOut(null)}>
+                <X />
+              </Button>
+            </div>
+          </div>
+          <Textarea
+            value={aiOut.text}
+            onChange={(e) => setAiOut({ ...aiOut, text: e.target.value })}
+            className="max-h-[50vh] min-h-40 rounded-xl p-3 text-[15px] leading-relaxed"
+            aria-label={tx(t('Текст после AI-правки', 'Text after AI editing'))}
+          />
+        </div>
+      )}
+
       {undo != null && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          {tx(t('Текст заменён результатом AI-правки.', 'The text was replaced with the AI edit.'))}
+          {tx(t('Текст заменён результатом AI-правки. Таймкоды и субтитры не менялись.', 'The text was replaced with the AI edit. Timestamps and subtitles are unchanged.'))}
           <Button
             size="sm"
             variant="ghost"
@@ -242,17 +380,6 @@ export function ResultView({ result, baseName, onEdit }: { result: TranscriptRes
           </Button>
         </div>
       )}
-
-      <AiEditPanel
-        text={text}
-        baseName={baseName}
-        onApply={(next) => {
-          setUndo(text)
-          setIssues(null)
-          setTextAndReport(next)
-          setView('text')
-        }}
-      />
     </div>
   )
 }

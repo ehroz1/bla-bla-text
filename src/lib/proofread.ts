@@ -1,7 +1,9 @@
-// Finds spots a speech recognizer probably got wrong, using a language model the person already
-// has a key for (Gemini, Groq, OpenAI or Mistral), and suggests the fix for each.
+// AI editing of a transcript with a language model the person has a key for: OpenRouter first
+// (free models by default), then Gemini, Groq, OpenAI or Mistral. Two jobs: find spots the
+// recognizer probably got wrong (with a fix for each), and rewrite the text by an instruction.
 import { ApiError, requestJson } from '@/providers/http'
 import { store } from '@/lib/storage'
+import { completeWithFallback, loadModels, modelChain, splitText } from '@/lib/openrouter'
 
 // `fetch` must be called on window, not as a method of another object.
 const browserFetch: typeof fetch = (input, init) => fetch(input, init)
@@ -14,7 +16,7 @@ export type Issue = {
   reason: string
 }
 
-type Checker = { id: string; name: string; run: (key: string, prompt: string, signal: AbortSignal) => Promise<string> }
+type Checker = { id: string; name: string; run: (key: string, system: string, prompt: string, signal: AbortSignal, onModel?: (m: string) => void) => Promise<string> }
 
 const SYSTEM = `You proofread automatic speech-recognition (ASR) transcripts. Find words or short phrases the recognizer most likely misheard: words that make no sense in context, garbled or non-existent words, wrongly split or merged words, misheard names, brands and technical terms (often English terms written in Cyrillic or vice versa), wrong word forms that break the sentence.
 Do NOT report: style, punctuation, capitalization, filler words, colloquial speech, or anything that is plausibly what the speaker said.
@@ -23,7 +25,8 @@ Answer with JSON only: {"issues":[{"original":"...","suggestion":"...","reason":
 
 const openaiLike =
   (base: string, models: string[], extra: Record<string, unknown> = {}) =>
-  async (key: string, prompt: string, signal: AbortSignal) => {
+  async (key: string, system: string, prompt: string, signal: AbortSignal) => {
+    const json = system === SYSTEM
     let lastError: unknown
     // Models come and go; if one is gone, try the next.
     for (const model of models) {
@@ -33,10 +36,10 @@ const openaiLike =
           headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({
             model,
-            temperature: 0,
-            response_format: { type: 'json_object' },
+            temperature: json ? 0 : 0.2,
+            ...(json ? { response_format: { type: 'json_object' } } : {}),
             messages: [
-              { role: 'system', content: SYSTEM },
+              { role: 'system', content: system },
               { role: 'user', content: prompt },
             ],
             ...extra,
@@ -53,9 +56,20 @@ const openaiLike =
 
 const CHECKERS: Checker[] = [
   {
+    id: 'openrouter',
+    name: 'OpenRouter',
+    async run(key, system, prompt, signal, onModel) {
+      // The list of free models gives the fallbacks; without it only the free router is tried.
+      await loadModels().catch(() => undefined)
+      const r = await completeWithFallback({ key, system, text: prompt, signal, models: modelChain(store.getEditPrefs().model), onModel })
+      return r.text
+    },
+  },
+  {
     id: 'gemini',
     name: 'Gemini',
-    async run(key, prompt, signal) {
+    async run(key, system, prompt, signal) {
+      const json = system === SYSTEM
       let lastError: unknown
       for (const model of ['gemini-flash-latest', 'gemini-2.5-flash']) {
         try {
@@ -66,9 +80,9 @@ const CHECKERS: Checker[] = [
               method: 'POST',
               headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                systemInstruction: { parts: [{ text: SYSTEM }] },
+                systemInstruction: { parts: [{ text: system }] },
                 contents: [{ role: 'user', parts: [{ text: prompt }] }],
-                generationConfig: { temperature: 0, responseMimeType: 'application/json' },
+                generationConfig: json ? { temperature: 0, responseMimeType: 'application/json' } : { temperature: 0.2 },
               }),
             },
           )
@@ -86,7 +100,7 @@ const CHECKERS: Checker[] = [
   { id: 'mistral', name: 'Mistral', run: openaiLike('https://api.mistral.ai/v1', ['mistral-medium-latest', 'mistral-small-latest']) },
 ]
 
-/** The service that will check the text, or null when no suitable key is saved. */
+/** The service that will edit the text, or null when no suitable key is saved. OpenRouter goes first. */
 export function proofreader(): { id: string; name: string } | null {
   const c = CHECKERS.find((c) => store.getKey(c.id))
   return c ? { id: c.id, name: c.name } : null
@@ -119,7 +133,7 @@ function parse(raw: string): { original?: unknown; suggestion?: unknown; reason?
   }
 }
 
-export async function findIssues(text: string, signal: AbortSignal, onProgress?: (done: number, total: number) => void): Promise<Issue[]> {
+export async function findIssues(text: string, signal: AbortSignal, onProgress?: (done: number, total: number, model?: string) => void): Promise<Issue[]> {
   const checker = CHECKERS.find((c) => store.getKey(c.id))
   if (!checker) throw new Error('no-key')
   const key = store.getKey(checker.id)
@@ -127,7 +141,7 @@ export async function findIssues(text: string, signal: AbortSignal, onProgress?:
   const issues: Issue[] = []
   for (const [i, part] of parts.entries()) {
     onProgress?.(i, parts.length)
-    const raw = await checker.run(key, part.text, signal)
+    const raw = await checker.run(key, SYSTEM, part.text, signal, (m) => onProgress?.(i, parts.length, m))
     let from = 0
     for (const it of parse(raw)) {
       const original = typeof it.original === 'string' ? it.original : ''
@@ -145,6 +159,31 @@ export async function findIssues(text: string, signal: AbortSignal, onProgress?:
   }
   onProgress?.(parts.length, parts.length)
   return issues.sort((a, b) => a.start - b.start)
+}
+
+/**
+ * Rewrites the text by an instruction (clean up, paragraphs, summary, translation…). Long text
+ * goes in parts when `chunkable`, joined back with the whitespace that was between them.
+ */
+export async function rewrite(
+  text: string,
+  system: string,
+  chunkable: boolean,
+  signal: AbortSignal,
+  onProgress?: (done: number, total: number, model?: string) => void,
+): Promise<string> {
+  const checker = CHECKERS.find((c) => store.getKey(c.id))
+  if (!checker) throw new Error('no-key')
+  const key = store.getKey(checker.id)
+  const parts = chunkable ? splitText(text) : [text]
+  let out = ''
+  for (const [i, part] of parts.entries()) {
+    onProgress?.(i, parts.length)
+    const raw = await checker.run(key, system, part, signal, (m) => onProgress?.(i, parts.length, m))
+    const clean = raw.trim().replace(/^```[\w-]*\n([\s\S]*?)\n```$/, '$1')
+    out += (i ? (parts[i - 1].match(/\s+$/)?.[0] ?? ' ') : '') + clean
+  }
+  return out
 }
 
 /** Applies one fix and moves the positions of the findings after it. */
