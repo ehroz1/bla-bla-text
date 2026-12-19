@@ -1,7 +1,8 @@
 import { Check, ChevronDown, Copy, Download, FileText, Loader2, ScanSearch, X } from 'lucide-react'
 import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuTrigger } from '@/components/liquid-glass/glass-dropdown-menu'
 import { toast } from '@/components/liquid-glass/glass-toast'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { applyIssue, findIssues, type Issue, proofreader } from '@/lib/proofread'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/input'
@@ -45,7 +46,30 @@ export function ResultView({ result, baseName, onEdit }: { result: TranscriptRes
   // Checking for likely recognition mistakes.
   const [issues, setIssues] = useState<Issue[] | null>(null)
   const [checking, setChecking] = useState<string | null>(null)
-  const [focus, setFocus] = useState<number | null>(null)
+  // The open fix card: which finding and where its highlighted word is on screen.
+  const [pop, setPop] = useState<{ i: number; rect: DOMRect } | null>(null)
+  const setFocus = (i: number | null, el?: HTMLElement) => setPop(i == null || !el ? null : { i, rect: el.getBoundingClientRect() })
+  const focus = pop?.i ?? null
+
+  // The card is fixed to the screen, so it closes when the page moves under it.
+  useEffect(() => {
+    if (!pop) return
+    const close = () => setPop(null)
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement).closest('[data-fix-card],[data-fix-mark]')) close()
+    }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    addEventListener('scroll', close, true)
+    addEventListener('resize', close)
+    addEventListener('pointerdown', onDown)
+    addEventListener('keydown', onKey)
+    return () => {
+      removeEventListener('scroll', close, true)
+      removeEventListener('resize', close)
+      removeEventListener('pointerdown', onDown)
+      removeEventListener('keydown', onKey)
+    }
+  }, [pop])
   const abortRef = useRef<AbortController | null>(null)
   const checker = proofreader()
 
@@ -92,9 +116,13 @@ export function ResultView({ result, baseName, onEdit }: { result: TranscriptRes
     for (const issue of [...r.issues].sort((a, b) => b.start - a.start)) r = applyIssue(r.text, r.issues, issue)
     setTextAndReport(r.text)
     setIssues([])
+    setPop(null)
     toast.success(tx(t('Всё исправлено', 'All fixed')))
   }
-  const dismiss = (issue: Issue) => setIssues((list) => (list ?? []).filter((x) => x !== issue))
+  const dismiss = (issue: Issue) => {
+    setPop(null)
+    setIssues((list) => (list ?? []).filter((x) => x !== issue))
+  }
   const reviewing = view === 'text' && !!issues?.length
   return (
     <div className="space-y-3">
@@ -176,8 +204,9 @@ export function ResultView({ result, baseName, onEdit }: { result: TranscriptRes
             </div>
           </div>
           <div className="max-h-[60vh] min-h-64 overflow-auto rounded-2xl bg-[rgb(120_120_128/0.1)] p-4 text-[17px] leading-relaxed whitespace-pre-wrap">
-            {renderMarked(text, issues!, focus, setFocus, fix, dismiss)}
+            {renderMarked(text, issues!, focus, setFocus)}
           </div>
+          {pop && issues![pop.i] && createPortal(<FixCard issue={issues![pop.i]} rect={pop.rect} onFix={fix} onKeep={dismiss} />, document.body)}
         </>
       ) : view === 'text' ? (
         <Textarea
@@ -199,15 +228,8 @@ export function ResultView({ result, baseName, onEdit }: { result: TranscriptRes
   )
 }
 
-/** The text with each finding highlighted; the chosen one opens its fix right under it. */
-function renderMarked(
-  text: string,
-  issues: Issue[],
-  focus: number | null,
-  setFocus: (i: number | null) => void,
-  fix: (issue: Issue) => void,
-  dismiss: (issue: Issue) => void,
-) {
+/** The text with each finding highlighted; tapping one opens its fix card. */
+function renderMarked(text: string, issues: Issue[], focus: number | null, setFocus: (i: number | null, el?: HTMLElement) => void) {
   const out: React.ReactNode[] = []
   let pos = 0
   issues.forEach((issue, i) => {
@@ -215,35 +237,51 @@ function renderMarked(
     out.push(text.slice(pos, issue.start))
     const open = focus === i
     out.push(
-      <span key={i} className="relative">
-        <button
-          type="button"
-          onClick={() => setFocus(open ? null : i)}
-          className={`rounded-md px-0.5 underline decoration-warning decoration-wavy decoration-2 underline-offset-4 transition-colors ${open ? 'bg-warning/30' : 'bg-warning/15 hover:bg-warning/25'}`}
-          title={issue.reason}
-        >
-          {issue.original}
-        </button>
-        {open && (
-          <span className="absolute top-full left-0 z-20 mt-1.5 flex w-72 max-w-[80vw] flex-col gap-2 rounded-2xl border border-border bg-card p-3 text-sm leading-snug whitespace-normal shadow-[0_12px_40px_-12px_rgb(0_0_0/0.35)]">
-            <span>
-              <span className="text-muted-foreground line-through">{issue.original}</span> → <span className="font-semibold">{issue.suggestion}</span>
-            </span>
-            {issue.reason && <span className="text-xs text-muted-foreground">{issue.reason}</span>}
-            <span className="flex gap-2">
-              <Button size="sm" onClick={() => fix(issue)}>
-                <Check /> {tx(t('Исправить', 'Fix'))}
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => dismiss(issue)}>
-                <X /> {tx(t('Оставить', 'Keep'))}
-              </Button>
-            </span>
-          </span>
-        )}
-      </span>,
+      <button
+        key={i}
+        type="button"
+        data-fix-mark=""
+        onClick={(e) => setFocus(open ? null : i, e.currentTarget)}
+        className={`rounded-md px-0.5 underline decoration-warning decoration-wavy decoration-2 underline-offset-4 transition-colors ${open ? 'bg-warning/30' : 'bg-warning/15 hover:bg-warning/25'}`}
+        title={issue.reason}
+      >
+        {issue.original}
+      </button>,
     )
     pos = issue.start + issue.original.length
   })
   out.push(text.slice(pos))
   return out
+}
+
+const CARD_W = 304
+const CARD_H = 170
+
+/** The fix card: drawn on the page itself (not inside the scrolling text), kept inside the screen, above the word if there is no room below. */
+function FixCard({ issue, rect, onFix, onKeep }: { issue: Issue; rect: DOMRect; onFix: (i: Issue) => void; onKeep: (i: Issue) => void }) {
+  const width = Math.min(CARD_W, innerWidth - 16)
+  const left = Math.max(8, Math.min(rect.left, innerWidth - width - 8))
+  const below = rect.bottom + 8 + CARD_H <= innerHeight || rect.top < CARD_H + 16
+  const style: React.CSSProperties = below ? { top: rect.bottom + 8, left, width } : { bottom: innerHeight - rect.top + 8, left, width }
+  return (
+    <div
+      data-fix-card=""
+      role="dialog"
+      style={style}
+      className="fixed z-50 flex flex-col gap-2 rounded-2xl border border-border bg-card p-3.5 text-sm leading-snug shadow-[0_12px_40px_-12px_rgb(0_0_0/0.45)]"
+    >
+      <span>
+        <span className="text-muted-foreground line-through">{issue.original}</span> → <span className="font-semibold">{issue.suggestion}</span>
+      </span>
+      {issue.reason && <span className="text-xs text-muted-foreground">{issue.reason}</span>}
+      <span className="flex gap-2">
+        <Button size="sm" onClick={() => onFix(issue)}>
+          <Check /> {tx(t('Исправить', 'Fix'))}
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => onKeep(issue)}>
+          <X /> {tx(t('Оставить', 'Keep'))}
+        </Button>
+      </span>
+    </div>
+  )
 }
